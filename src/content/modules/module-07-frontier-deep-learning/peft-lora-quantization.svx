@@ -9,6 +9,7 @@ tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import ModelEfficiencyVisualizer from '#lib/components/widgets/ModelEfficiencyVisualizer.svelte';
 </script>
 
 
@@ -30,6 +31,9 @@ Weight update matrices $\Delta W$ have extremely low intrinsic dimensionality. F
 
 Quantizing weights to 4-bit integers reduces memory by 75%. Activation-aware Weight Quantization (AWQ) protects top 1% salient weights from precision loss.
 
+## 4. Interactive Memory & Kernel Efficiency Simulator
+
+<ModelEfficiencyVisualizer />
 
 <Callout type="walkthrough" title="Key Takeaway">
 Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.

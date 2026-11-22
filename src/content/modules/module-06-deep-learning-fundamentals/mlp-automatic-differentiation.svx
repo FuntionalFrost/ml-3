@@ -10,6 +10,8 @@ tags: ["MLP", "Autodiff", "Backpropagation", "VJPs", "Computational Graphs"]
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import ArtificialNeuronVisualizer from '#lib/components/widgets/ArtificialNeuronVisualizer.svelte';
+	import SpikingNeuronLifVisualizer from '#lib/components/widgets/SpikingNeuronLifVisualizer.svelte';
 
 	const microAutogradCode = `class Value:
     """Minimal scalar Reverse-Mode Automatic Differentiation engine."""
@@ -83,6 +85,8 @@ $$\mathbf{h}^{(l)} = \sigma\left( \mathbf{W}^{(l)} \mathbf{h}^{(l-1)} + \mathbf{
 
 Without non-linear activations, any composition of linear layers collapses to a single matrix product $\mathbf{W}_{\text{eff}} \mathbf{x}$. By Cybenko's **Universal Approximation Theorem**, a single hidden layer with a non-polynomial activation can approximate any continuous function on a compact subset of $\mathbb{R}^d$ arbitrarily well—though **depth** achieves exponential parameter efficiency over shallow width for compositional functions.
 
+<ArtificialNeuronVisualizer />
+
 ---
 
 ## 2. Forward-Mode vs. Reverse-Mode Autodiff
@@ -123,3 +127,11 @@ Repeatedly multiplying Jacobians across $L$ layers causes gradients to shrink or
 		{ label: 'PyTorch (Dynamic DAG VJP)', language: 'python', code: pytorchVjpCode, filename: 'pytorch_vjp.py' }
 	]}
 />
+
+---
+
+## 5. Event-Driven Alternative: Spiking Neural Networks (LIF)
+
+Unlike continuous-activation MLPs driven by reverse-mode backpropagation, neuromorphic **Leaky Integrate-and-Fire (LIF)** neurons accumulate membrane potential over discrete time and emit binary spikes upon crossing a threshold:
+
+<SpikingNeuronLifVisualizer />

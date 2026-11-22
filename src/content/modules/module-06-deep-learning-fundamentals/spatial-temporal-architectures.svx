@@ -9,6 +9,7 @@ tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import ArchitectureComparisonVisualizer from '#lib/components/widgets/ArchitectureComparisonVisualizer.svelte';
 </script>
 
 
@@ -30,6 +31,9 @@ Convolutions enforce translation equivariance through shared local receptive fie
 
 LSTMs regulate gradient propagation over temporal horizons using dedicated forget, input, and output gates protecting an additive cell state.
 
+## 4. Interactive Encoder vs. Decoder Masking Blueprint
+
+<ArchitectureComparisonVisualizer />
 
 <Callout type="walkthrough" title="Key Takeaway">
 Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.

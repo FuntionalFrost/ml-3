@@ -15,6 +15,12 @@
 	import GridWorldQLearningVisualizer from '#lib/components/widgets/GridWorldQLearningVisualizer.svelte';
 	import RlhfDpoComparisonVisualizer from '#lib/components/widgets/RlhfDpoComparisonVisualizer.svelte';
 	import SearchHeuristicsVisualizer from '#lib/components/widgets/SearchHeuristicsVisualizer.svelte';
+	import ArtificialNeuronVisualizer from '#lib/components/widgets/ArtificialNeuronVisualizer.svelte';
+	import ArchitectureComparisonVisualizer from '#lib/components/widgets/ArchitectureComparisonVisualizer.svelte';
+	import ModelEfficiencyVisualizer from '#lib/components/widgets/ModelEfficiencyVisualizer.svelte';
+	import AutoencoderBottleneckVisualizer from '#lib/components/widgets/AutoencoderBottleneckVisualizer.svelte';
+	import NeuroSymbolicVisualizer from '#lib/components/widgets/NeuroSymbolicVisualizer.svelte';
+	import SpikingNeuronLifVisualizer from '#lib/components/widgets/SpikingNeuronLifVisualizer.svelte';
 
 	interface LabItem {
 		id: string;
@@ -115,6 +121,48 @@
 			moduleLabel: 'Module 1',
 			lessonHref: '/modules/module-01-introduction/ai-ml-dl-taxonomy',
 			component: ModelZooExplorer
+		},
+		{
+			id: 'artificial-neuron',
+			title: 'Artificial Neuron & Activations',
+			moduleLabel: 'Module 6',
+			lessonHref: '/modules/module-06-deep-learning-fundamentals/mlp-automatic-differentiation',
+			component: ArtificialNeuronVisualizer
+		},
+		{
+			id: 'spiking-lif',
+			title: 'Spiking LIF Neuron',
+			moduleLabel: 'Module 6',
+			lessonHref: '/modules/module-06-deep-learning-fundamentals/mlp-automatic-differentiation',
+			component: SpikingNeuronLifVisualizer
+		},
+		{
+			id: 'bert-gpt-mask',
+			title: 'Encoder vs. Decoder Masks',
+			moduleLabel: 'Module 6',
+			lessonHref: '/modules/module-06-deep-learning-fundamentals/spatial-temporal-architectures',
+			component: ArchitectureComparisonVisualizer
+		},
+		{
+			id: 'efficiency-memory',
+			title: 'Attention vs. Flash vs. Mamba',
+			moduleLabel: 'Module 7',
+			lessonHref: '/modules/module-07-frontier-deep-learning/peft-lora-quantization',
+			component: ModelEfficiencyVisualizer
+		},
+		{
+			id: 'masked-autoencoder',
+			title: 'Masked Autoencoder Bottleneck',
+			moduleLabel: 'Module 9',
+			lessonHref: '/modules/module-09-hybrid-approaches/self-supervised-representations',
+			component: AutoencoderBottleneckVisualizer
+		},
+		{
+			id: 'neuro-symbolic',
+			title: 'Neuro-Symbolic Safety Guardrail',
+			moduleLabel: 'Module 9',
+			lessonHref: '/modules/module-09-hybrid-approaches/formal-reasoning-lean-math-physics',
+			component: NeuroSymbolicVisualizer
 		}
 	];
 

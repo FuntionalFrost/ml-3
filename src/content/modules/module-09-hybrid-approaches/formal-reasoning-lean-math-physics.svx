@@ -11,6 +11,7 @@ tags: ["Lean 4", "Theorem Proving", "Math Reasoning", "Physics", "PINNs", "MCTS"
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import SearchHeuristicsVisualizer from '#lib/components/widgets/SearchHeuristicsVisualizer.svelte';
+	import NeuroSymbolicVisualizer from '#lib/components/widgets/NeuroSymbolicVisualizer.svelte';
 
 	const leanProofCode = `import Mathlib.Tactic
 
@@ -159,3 +160,5 @@ $$\mathcal{L}_{\text{PINN}}(\theta) = \underbrace{\lambda_{\text{data}} \| u_\th
 Observe how an admissible heuristic $h(n)$ prunes the search frontier compared to uninformed Breadth-First Search—the same principle behind Best-First tactic tree search in Lean 4 theorem provers:
 
 <SearchHeuristicsVisualizer />
+
+<NeuroSymbolicVisualizer />

@@ -10,6 +10,7 @@ tags: ["Representation Learning", "Autoencoders", "VAE", "MAE", "SimCLR"]
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import AutoencoderBottleneckVisualizer from '#lib/components/widgets/AutoencoderBottleneckVisualizer.svelte';
 
 	const vaeCode = `import torch
 import torch.nn as nn
@@ -127,6 +128,8 @@ Modern self-supervised foundation encoders split into two dominant paradigms:
 $$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(\text{sim}(z_i, z_j)/\tau)}{\sum_{k=1}^{2B} \mathbb{1}_{[k \neq i]} \exp(\text{sim}(z_i, z_k)/\tau)}$$
 
 Minimizing $\mathcal{L}_{\text{InfoNCE}}$ maximizes a lower bound on the mutual information $I(Z_i; Z_j) \ge \log(2B - 1) - \mathcal{L}_{\text{InfoNCE}}$.
+
+<AutoencoderBottleneckVisualizer />
 
 ---
 
