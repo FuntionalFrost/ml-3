@@ -1,0 +1,41 @@
+---
+title: "Problem Paradigms: Supervised to Hybrid"
+description: "Formal definitions of supervised, unsupervised, self-supervised, reinforcement, and hybrid regimes."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import LearningParadigmsVisualizer from '#lib/components/widgets/LearningParadigmsVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of problem paradigms: supervised to hybrid.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\min_\theta \frac{1}{N} \sum_{i=1}^N \ell(f_\theta(x_i), y_i) + \lambda \Omega(\theta)$$
+
+## 2. Taxonomy of Learning Regimes
+
+We classify machine learning paradigms based on the structure of feedback signals available during optimization: fully labeled pairs $\mathcal{D} = \{(x_i, y_i)\}$, unlabeled observations $\mathcal{D} = \{x_i\}$, and environmental scalar rewards $r_t$.
+
+## 3. Self-Supervised & Foundation Models
+
+Modern frontier models generate pretext supervisory signals directly from raw unlabeled data, converting vast corpora into dense predictive tasks before downstream task adaptation.
+
+
+## 4. Interactive Paradigm Visualizer
+
+<LearningParadigmsVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

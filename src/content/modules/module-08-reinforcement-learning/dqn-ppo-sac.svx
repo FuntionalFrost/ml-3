@@ -1,0 +1,36 @@
+---
+title: "Deep Q-Networks, PPO & SAC"
+description: "DQN replay memory & target networks, PPO clipped surrogate objectives, and SAC maximum entropy exploration."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of deep q-networks, ppo & sac.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\mathcal{L}^{\text{CLIP}}(\theta) = \hat{\mathbb{E}}_t \left[ \min\left( r_t(\theta)\hat{A}_t, \, \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t \right) \right]$$
+
+## 2. Value-Based Methods: Deep Q-Networks (DQN)
+
+DQN stabilizes neural value function estimation using experience replay buffers to decorrelate samples and separate target networks to prevent moving objective instability.
+
+## 3. Policy Gradients & PPO Clipped Surrogate
+
+Proximal Policy Optimization limits policy updates through a clipped surrogate objective, preventing destabilizing updates without requiring complex second-order Hessian calculations.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

@@ -1,0 +1,36 @@
+---
+title: "World Models & Latent Dynamics"
+description: "Latent dynamics modeling (DreamerV3, MuZero) and intrinsic curiosity exploration in model-based RL."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of world models & latent dynamics.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$s_t \sim p_\theta(s_t \mid s_{t-1}, a_{t-1}, x_t), \quad \hat{x}_t \sim q_\phi(\hat{x}_t \mid s_t)$$
+
+## 2. Model-Based Planning in Latent Spaces
+
+World models train recurrent state-space dynamics models directly from sensory inputs, allowing agents to conduct thousands of simulated rollouts purely within latent imagination.
+
+## 3. DreamerV3 & MuZero Mechanics
+
+MuZero combines Monte Carlo Tree Search with learned dynamics, policy, and value functions without reconstructing pixels, dominating complex strategic games.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

@@ -1,0 +1,168 @@
+---
+title: The Bias-Variance Tradeoff & Regularization
+description: Rigorous mathematical derivation of the expected prediction error decomposition, underfitting vs. overfitting dynamics, and the geometry of L1 and L2 regularization.
+order: 2
+estimatedMinutes: 45
+difficulty: Intermediate
+tags: ["Bias-Variance", "Regularization", "Lasso", "Ridge", "Generalization"]
+---
+
+<script>
+	import BiasVarianceVisualizer from '#lib/components/widgets/BiasVarianceVisualizer.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
+
+	const pytorchCode = `import torch
+import torch.nn as nn
+import torch.optim as optim
+
+class RegularizedRegressor(nn.Module):
+    def __init__(self, in_features: int, hidden_dim: int):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(in_features, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, 1)
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
+
+# Decoupled L2 weight decay directly shrinks variance
+model = RegularizedRegressor(in_features=16, hidden_dim=64)
+criterion = nn.MSELoss()
+
+# weight_decay adds lambda * ||w||_2^2 penalty to gradient updates
+optimizer = optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-2)`;
+
+	const numpyCode = `import numpy as np
+
+def soft_threshold(rho: float, l1_lambda: float) -> float:
+    """Soft-thresholding coordinate descent operator for L1 Lasso."""
+    if rho < -l1_lambda:
+        return rho + l1_lambda
+    elif rho > l1_lambda:
+        return rho - l1_lambda
+    else:
+        return 0.0
+
+def lasso_coordinate_descent(X: np.ndarray, y: np.ndarray, l1_lambda: float, max_iter: int = 1000):
+    """Cyclic coordinate descent for Lasso penalty ||w||_1."""
+    n_samples, n_features = X.shape
+    w = np.zeros(n_features)
+    
+    for _ in range(max_iter):
+        for j in range(n_features):
+            # Compute partial residual excluding feature j
+            r_j = y - (X @ w - X[:, j] * w[j])
+            rho_j = np.dot(X[:, j], r_j) / n_samples
+            norm_j = np.sum(X[:, j] ** 2) / n_samples
+            
+            # Closed-form coordinate update with sparsity
+            w[j] = soft_threshold(rho_j, l1_lambda) / norm_j
+            
+    return w`;
+</script>
+
+
+<Callout type="intuition" title="The Fundamental Tension">
+Every estimator makes structural assumptions about reality. When these assumptions are too restrictive, the estimator suffers from <strong>high bias</strong> (underfitting). When the estimator possesses excessive capacity relative to sample size, it memorizes stochastic training noise, causing <strong>high variance</strong> (overfitting).
+</Callout>
+
+---
+
+## 1. Mathematical Derivation of Generalization Error
+
+Assume data pairs $(x, y) \in \mathbb{R}^d \times \mathbb{R}$ are generated according to:
+
+$$y = f(x) + \epsilon, \quad \mathbb{E}[\epsilon] = 0, \quad \text{Var}(\epsilon) = \sigma^2$$
+
+where $f(x) = \mathbb{E}[y \mid x]$ is the true regression function, and $\epsilon$ is an irreducible, zero-mean noise term independent of the training dataset $\mathcal{D}$.
+
+Let $\hat{f}(x; \mathcal{D})$ denote the estimate fitted on a random training realization $\mathcal{D}$. The expected mean squared prediction error at a fixed query point $x$, taken over all possible training datasets $\mathcal{D}$, is defined as:
+
+$$\text{MSE}(x) = \mathbb{E}_{\mathcal{D}, \epsilon} \left[ \left( y - \hat{f}(x; \mathcal{D}) \right)^2 \right]$$
+
+<Callout type="proof" title="Full Step-by-Step MSE Decomposition Proof" collapsible={true} defaultOpen={true}>
+
+To prove that $\text{MSE}(x) = \text{Bias}[\hat{f}(x)]^2 + \text{Var}[\hat{f}(x)] + \sigma^2$:
+
+**Step 1: Expand $y - \hat{f}(x)$ around $f(x)$ and $\mathbb{E}[\hat{f}(x)]$**
+Substitute $y = f(x) + \epsilon$:
+
+$$y - \hat{f}(x) = (f(x) + \epsilon) - \hat{f}(x) = \underbrace{(f(x) - \mathbb{E}[\hat{f}(x)])}_{\text{bias term}} + \underbrace{(\mathbb{E}[\hat{f}(x)] - \hat{f}(x))}_{\text{variance term}} + \underbrace{\epsilon}_{\text{noise term}}$$
+
+For brevity, write $A = f(x) - \mathbb{E}[\hat{f}(x)]$, $B = \mathbb{E}[\hat{f}(x)] - \hat{f}(x)$, and $C = \epsilon$. 
+
+**Step 2: Square the trinomial $(A + B + C)^2$**
+$$(A + B + C)^2 = A^2 + B^2 + C^2 + 2AB + 2AC + 2BC$$
+
+**Step 3: Evaluate expectations of each term**
+- **$A^2$ term**: Note that $A = f(x) - \mathbb{E}[\hat{f}(x)]$ is deterministic with respect to $\mathcal{D}$ and $\epsilon$. Hence:
+  $$\mathbb{E}[A^2] = (f(x) - \mathbb{E}[\hat{f}(x)])^2 = \text{Bias}[\hat{f}(x)]^2$$
+
+- **$B^2$ term**: By definition of variance:
+  $$\mathbb{E}[B^2] = \mathbb{E}_{\mathcal{D}}[(\hat{f}(x) - \mathbb{E}[\hat{f}(x)])^2] = \text{Var}[\hat{f}(x)]$$
+
+- **$C^2$ term**: Given $\mathbb{E}[\epsilon] = 0$ and $\text{Var}(\epsilon) = \sigma^2$:
+  $$\mathbb{E}[C^2] = \mathbb{E}[\epsilon^2] = \sigma^2$$
+
+- **Cross-term $2AB$**: Because $A$ is constant and $\mathbb{E}[B] = \mathbb{E}[\mathbb{E}[\hat{f}(x)] - \hat{f}(x)] = 0$:
+  $$\mathbb{E}[2AB] = 2A \cdot \mathbb{E}[B] = 0$$
+
+- **Cross-terms $2AC$ and $2BC$**: Since noise $\epsilon$ is independent of $\mathcal{D}$ with $\mathbb{E}[\epsilon] = 0$:
+  $$\mathbb{E}[2AC] = 2A \cdot \mathbb{E}[\epsilon] = 0, \quad \mathbb{E}[2BC] = 2\mathbb{E}[B] \cdot \mathbb{E}[\epsilon] = 0$$
+
+**Step 4: Summing the components**
+$$\mathbb{E}[(y - \hat{f}(x))^2] = \underbrace{\left( \mathbb{E}[\hat{f}(x)] - f(x) \right)^2}_{\text{Bias}^2} + \underbrace{\mathbb{E}\left[ (\hat{f}(x) - \mathbb{E}[\hat{f}(x)])^2 \right]}_{\text{Variance}} + \underbrace{\sigma^2}_{\text{Irreducible Noise}}$$
+$\blacksquare$
+</Callout>
+
+---
+
+## 2. Interactive Decision Boundary & Generalization Visualizer
+
+Experiment with polynomial capacity below. Notice how increasing the degree from $d = 1$ (underfitting) to $d = 10$ (overfitting) drives Training MSE toward zero while Test MSE explodes exponentially.
+
+<BiasVarianceVisualizer />
+
+---
+
+## 3. Regularization Geometry: $\ell_1$ (Lasso) vs. $\ell_2$ (Ridge)
+
+To control variance and prevent hypothesis explosion, we augment the empirical risk objective with a parameter constraint:
+
+$$\min_{\mathbf{w}} \mathcal{L}_{\text{reg}}(\mathbf{w}) = \frac{1}{2N} \sum_{i=1}^N (y_i - \mathbf{w}^T x_i)^2 + \lambda \Omega(\mathbf{w})$$
+
+The choice of regularizer $\Omega(\mathbf{w})$ drastically alters the geometric structure of the solution:
+
+### L2 Regularization (Ridge Regression)
+$$\Omega_{\text{ridge}}(\mathbf{w}) = \frac{1}{2} \|\mathbf{w}\|_2^2 = \frac{1}{2} \sum_{j=1}^d w_j^2$$
+
+- **Normal Equations**: Has an exact analytical solution $\mathbf{w}^* = (X^T X + \lambda I)^{-1} X^T y$.
+- **Spectral Shrinkage**: In the principal components coordinate frame, Ridge scales each coefficient by $\frac{\sigma_i^2}{\sigma_i^2 + \lambda}$, shrinking directions of small variance.
+- **Contour Geometry**: The $\ell_2$-ball is spherical. The elliptical loss contours intersect the constraint surface tangentially away from coordinates axes, shrinking weights without zeroing them.
+
+### L1 Regularization (Lasso)
+$$\Omega_{\text{lasso}}(\mathbf{w}) = \|\mathbf{w}\|_1 = \sum_{j=1}^d |w_j|$$
+
+- **Sparsity Induction**: The $\ell_1$-ball is a polytope (rhombus in 2D, hyper-octahedron in higher dimensions) with sharp corners located precisely on coordinate axes.
+- **Coordinate Descent**: The non-smooth gradient at $w_j = 0$ is resolved using the subgradient calculus, leading to the **soft-thresholding operator**:
+  $$S_\lambda(\rho) = \text{sign}(\rho) \max(0, |\rho| - \lambda)$$
+
+<Callout type="pitfall" title="Data Leakage in Regularization Hyperparameter Tuning">
+Never select $\lambda$ on the test set! Cross-validation splits must be partitioned <em>strictly before</em> any standardization scaling, because the empirical mean $\hat{\mu}$ and variance $\hat{\sigma}^2$ computed across all data leaks global information into the validation folds.
+</Callout>
+
+---
+
+## 4. Multi-Framework Implementations
+
+Compare PyTorch's decoupled AdamW weight decay implementation with NumPy's cyclic coordinate descent:
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (AdamW)', language: 'python', code: pytorchCode, filename: 'model_regularization.py' },
+		{ label: 'NumPy (Lasso Descent)', language: 'python', code: numpyCode, filename: 'lasso_solver.py' }
+	]}
+/>

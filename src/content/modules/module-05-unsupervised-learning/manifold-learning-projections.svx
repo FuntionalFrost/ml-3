@@ -1,0 +1,36 @@
+---
+title: "Manifolds & Projections: PCA, t-SNE, UMAP"
+description: "Spectral SVD decomposition in PCA, KL divergence optimization in t-SNE, and fuzzy simplicial sets in UMAP."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of manifolds & projections: pca, t-sne, umap.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$X = U \Sigma V^T, \quad p_{j\mid i} = \frac{\exp(-\|x_i - x_j\|^2 / 2\sigma_i^2)}{\sum_{k \ne i} \exp(-\|x_i - x_k\|^2 / 2\sigma_i^2)}$$
+
+## 2. Principal Component Analysis via Spectral Decomposition
+
+PCA projects data onto orthogonal eigenvectors of the covariance matrix $\Sigma = \frac{1}{N} X^T X$ that maximize preserved empirical variance.
+
+## 3. Non-Linear Manifold Learning: t-SNE vs. UMAP
+
+t-SNE minimizes the Kullback-Leibler divergence between high-dimensional Gaussian and low-dimensional Student-t probabilities. UMAP leverages Riemannian geometry and fuzzy simplicial sets for preserved global structure.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

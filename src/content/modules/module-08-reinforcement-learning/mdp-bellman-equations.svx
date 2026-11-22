@@ -1,0 +1,41 @@
+---
+title: "Formal MDPs & Bellman Equations"
+description: "Markov Decision Processes, state-value V(s), action-value Q(s, a), Bellman expectation, and optimality operators."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import GridWorldQLearningVisualizer from '#lib/components/widgets/GridWorldQLearningVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of formal mdps & bellman equations.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$Q^*(s, a) = R(s, a) + \gamma \sum_{s'} P(s' \mid s, a) \max_{a'} Q^*(s', a')$$
+
+## 2. Markov Decision Process Framework
+
+An MDP $(\mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma)$ formalizes sequential decision making under uncertainty where transition dynamics satisfy the Markov property.
+
+## 3. Bellman Contraction Mapping
+
+The Bellman optimality operator $T^*$ is a $\gamma$-contraction mapping in the supremum norm, guaranteeing unique convergence via Value Iteration.
+
+
+## 4. Interactive GridWorld Q-Learning Simulator
+
+<GridWorldQLearningVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

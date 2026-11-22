@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+@import 'yaxa-svelte/theme.css';
+@import 'katex/dist/katex.min.css';
+
+@layer base {
+	html {
+		scroll-behavior: smooth;
+	}
+	body {
+		@apply bg-neutral-50 text-neutral-900 antialiased selection:bg-indigo-500/20 selection:text-indigo-600;
+	}
+	.dark body {
+		@apply bg-neutral-950 text-neutral-100 selection:bg-indigo-400/30 selection:text-indigo-300;
+	}
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	@apply rounded-full bg-neutral-300 dark:bg-neutral-800;
+}
+::-webkit-scrollbar-thumb:hover {
+	@apply bg-neutral-400 dark:bg-neutral-700;
+}

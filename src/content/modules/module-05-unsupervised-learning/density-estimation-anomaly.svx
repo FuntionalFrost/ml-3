@@ -1,0 +1,36 @@
+---
+title: "Density Estimation & Anomaly Detection"
+description: "Gaussian Mixture Models, Expectation-Maximization (EM), and Isolation Forests."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of density estimation & anomaly detection.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$P(x) = \sum_{k=1}^K \pi_k \mathcal{N}(x \mid \mu_k, \Sigma_k), \quad \gamma_{ik} = \frac{\pi_k \mathcal{N}(x_i \mid \mu_k, \Sigma_k)}{\sum_{j=1}^K \pi_j \mathcal{N}(x_i \mid \mu_j, \Sigma_j)}$$
+
+## 2. Gaussian Mixture Models & The EM Algorithm
+
+The Expectation-Maximization algorithm alternates between computing posterior responsibilities $\gamma_{ik}$ in the E-step and updating cluster parameters $(\pi_k, \mu_k, \Sigma_k)$ in the M-step.
+
+## 3. Isolation Forests for Anomaly Detection
+
+Anomalies are few and topologically distinct. Random axis splits isolate anomalous points much closer to the root of randomized isolation trees.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

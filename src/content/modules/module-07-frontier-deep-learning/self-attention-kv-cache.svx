@@ -1,0 +1,216 @@
+---
+title: Scaled Dot-Product Attention & KV-Cache Dynamics
+description: Graduate-level derivation of self-attention variance normalization, Rotary Positional Embeddings (RoPE), and the memory kinematics of autoregressive inference KV-caching.
+order: 1
+estimatedMinutes: 50
+difficulty: Frontier
+tags: ["Transformers", "Attention", "KV-Cache", "RoPE", "Inference"]
+---
+
+<script>
+	import AttentionHeatmapVisualizer from '#lib/components/widgets/AttentionHeatmapVisualizer.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import { CodeDiff } from 'yaxa-svelte';
+
+	const naiveForward = `def forward(self, x: torch.Tensor) -> torch.Tensor:
+    B, L, _ = x.shape
+    q = self.q_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+    k = self.k_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+    v = self.v_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+
+    # Full (L, L) quadratic recomputation at every generated token
+    scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)
+    mask = torch.triu(torch.full((L, L), float('-inf'), device=x.device), diagonal=1)
+    scores = scores + mask
+    weights = F.softmax(scores, dim=-1)
+    out = torch.matmul(weights, v)
+    return self.out_proj(out.transpose(1, 2).contiguous().view(B, L, self.d_model))`;
+
+	const kvCacheForward = `def forward(
+    self,
+    x: torch.Tensor,
+    kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None
+) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+    B, L, _ = x.shape
+    q = self.q_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+    k_new = self.k_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+    v_new = self.v_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+
+    # Append single-token vector to cached history
+    if kv_cache is not None:
+        k = torch.cat([kv_cache[0], k_new], dim=2)
+        v = torch.cat([kv_cache[1], v_new], dim=2)
+    else:
+        k, v = k_new, v_new
+
+    # Sequence length of Q is 1 during decoding; O(1) attention step!
+    total_len = k.shape[2]
+    scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)
+    weights = F.softmax(scores, dim=-1)
+    out = torch.matmul(weights, v)
+    return self.out_proj(out.transpose(1, 2).contiguous().view(B, L, self.d_model)), (k, v)`;
+
+	const pytorchAttention = `import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class CausalSelfAttentionWithKVCache(nn.Module):
+    def __init__(self, d_model: int, n_heads: int):
+        super().__init__()
+        assert d_model % n_heads == 0, "d_model must be divisible by n_heads"
+        self.d_model = d_model
+        self.n_heads = n_heads
+        self.d_k = d_model // n_heads
+
+        self.q_proj = nn.Linear(d_model, d_model, bias=False)
+        self.k_proj = nn.Linear(d_model, d_model, bias=False)
+        self.v_proj = nn.Linear(d_model, d_model, bias=False)
+        self.out_proj = nn.Linear(d_model, d_model, bias=False)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        B, L, _ = x.shape
+
+        q = self.q_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+        k_new = self.k_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+        v_new = self.v_proj(x).view(B, L, self.n_heads, self.d_k).transpose(1, 2)
+
+        # Concatenate cached historical keys/values across sequence dimension
+        if kv_cache is not None:
+            k_prev, v_prev = kv_cache
+            k = torch.cat([k_prev, k_new], dim=2)
+            v = torch.cat([v_prev, v_new], dim=2)
+        else:
+            k, v = k_new, v_new
+
+        updated_cache = (k, v)
+        total_len = k.shape[2]
+
+        # Scaled dot-product: (B, H, L, S)
+        scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)
+
+        # Apply causal mask if generating sequence
+        if L > 1:
+            mask = torch.triu(torch.full((L, total_len), float('-inf'), device=x.device), diagonal=1)
+            scores = scores + mask
+
+        probs = F.softmax(scores, dim=-1)
+        out = torch.matmul(probs, v) # (B, H, L, d_k)
+        out = out.transpose(1, 2).contiguous().view(B, L, self.d_model)
+
+        return self.out_proj(out), updated_cache`;
+
+	const jaxAttention = `import jax
+import jax.numpy as jnp
+
+def scaled_dot_product_attention(q: jnp.ndarray, k: jnp.ndarray, v: jnp.ndarray, mask: jnp.ndarray | None = None):
+    """Pure functional attention calculation in JAX."""
+    d_k = q.shape[-1]
+    scale = 1.0 / jnp.sqrt(d_k)
+    
+    # Compute attention logits
+    logits = jnp.einsum('...qd,...kd->...qk', q, k) * scale
+    
+    if mask is not None:
+        logits = jnp.where(mask, logits, -1e9)
+        
+    weights = jax.nn.softmax(logits, axis=-1)
+    return jnp.einsum('...qk,...kd->...qd', weights, v)`;
+</script>
+
+
+---
+
+## 1. Scaled Dot-Product Attention
+
+Given query matrix $Q \in \mathbb{R}^{L_q \times d_k}$, key matrix $K \in \mathbb{R}^{L_k \times d_k}$, and value matrix $V \in \mathbb{R}^{L_k \times d_v}$, the canonical attention mapping is:
+
+$$\text{Attention}(Q, K, V) = \text{softmax}\left( \frac{Q K^T}{\sqrt{d_k}} \right) V$$
+
+<Callout type="proof" title="Why is the Scaling by 1 / sqrt(d_k) Strictly Necessary?" collapsible={true} defaultOpen={true}>
+
+Consider two independent random vectors $q, k \in \mathbb{R}^{d_k}$ whose components are drawn identically and independently from standard normal distributions:
+
+$$q_i, k_i \sim \mathcal{N}(0, 1), \quad \mathbb{E}[q_i] = \mathbb{E}[k_i] = 0, \quad \text{Var}(q_i) = \text{Var}(k_i) = 1$$
+
+Their dot product is the sum of $d_k$ independent random variables $Z = q^T k = \sum_{i=1}^{d_k} q_i k_i$.
+
+**Step 1: Expected Value of Dot Product**
+$$\mathbb{E}[Z] = \sum_{i=1}^{d_k} \mathbb{E}[q_i k_i] = \sum_{i=1}^{d_k} \mathbb{E}[q_i] \mathbb{E}[k_i] = 0$$
+
+**Step 2: Variance of Dot Product**
+Using the variance identity for independent zero-mean variables:
+$$\text{Var}(q_i k_i) = \mathbb{E}[(q_i k_i)^2] - (\mathbb{E}[q_i k_i])^2 = \mathbb{E}[q_i^2]\mathbb{E}[k_i^2] - 0 = (1)(1) = 1$$
+
+Summing across all $d_k$ coordinates:
+$$\text{Var}(Z) = \sum_{i=1}^{d_k} \text{Var}(q_i k_i) = d_k$$
+
+**Step 3: The Softmax Gradient Saturation Hazard**
+Without normalization, as head dimension $d_k$ scales (e.g. $d_k = 128$), the standard deviation of logits scales with $\sqrt{d_k} \approx 11.31$. Large input magnitudes push the $\text{softmax}(z_i) = \frac{e^{z_i}}{\sum_j e^{z_j}}$ into asymptotic saturation regimes where one token dominates ($p_i \approx 1$) and all other probabilities approach $0$.
+
+The Jacobian of softmax is $\frac{\partial p_i}{\partial z_j} = p_i(\delta_{ij} - p_j)$. When $p_i \to 1$, this derivative vanishes entirely ($\to 0$), completely halting backpropagation gradient flow through earlier layers!
+
+Dividing by $\sqrt{d_k}$ enforces unit variance $\text{Var}\left(\frac{Z}{\sqrt{d_k}}\right) = \frac{1}{d_k} \text{Var}(Z) = 1$, guaranteeing healthy gradient dynamics regardless of model width. $\blacksquare$
+</Callout>
+
+---
+
+## 2. Rotary Positional Embeddings (RoPE)
+
+Absolute positional encodings add position vectors to embeddings ($\mathbf{x}_m + \mathbf{p}_m$). However, relative self-attention should depend purely on the distance $m - n$ between token positions.
+
+Su et al. (2021) introduced **Rotary Position Embedding (RoPE)**, which rotates key and query vectors in 2D pairwise orthogonal planes using Givens rotation matrices:
+
+$$\mathbf{R}_{\Theta, m} = \text{diag}\left( \mathbf{R}_1(m\theta_1), \mathbf{R}_2(m\theta_2), \dots, \mathbf{R}_{d/2}(m\theta_{d/2}) \right)$$
+
+where each $2 \times 2$ block is the rotation:
+
+$$\mathbf{R}_i(m\theta_i) = \begin{pmatrix} \cos(m\theta_i) & -\sin(m\theta_i) \\ \sin(m\theta_i) & \cos(m\theta_i) \end{pmatrix}, \quad \theta_i = 10000^{-2(i-1)/d}$$
+
+The inner product between rotated vectors satisfies:
+
+$$\langle \mathbf{R}_{\Theta, m}\mathbf{q}, \mathbf{R}_{\Theta, n}\mathbf{k} \rangle = \mathbf{q}^T \mathbf{R}_{\Theta, m}^T \mathbf{R}_{\Theta, n} \mathbf{k} = \mathbf{q}^T \mathbf{R}_{\Theta, n - m} \mathbf{k}$$
+
+This injects relative distance directly into the attention dot product without adding additive noise to feature activations.
+
+---
+
+## 3. Autoregressive Inference & KV-Cache Dynamics
+
+During text generation, tokens are emitted sequentially ($t_1, t_2, \dots, t_T$). Because past key and value vectors never change due to causal masking, recomputing them at every step incurs an $\mathcal{O}(T^2)$ computational penalty.
+
+By storing key and value projections in the **KV-Cache**, token decoding requires only $\mathcal{O}(1)$ projection per step. However, the memory footprint scales linearly with context length and batch size:
+
+$$\text{Memory}_{\text{KV}} = 2 \times n_{\text{layers}} \times n_{\text{heads}} \times d_{\text{head}} \times B \times L \times \text{bytes\_per\_elem}$$
+
+<AttentionHeatmapVisualizer />
+
+---
+
+## 4. Modern Code Implementations
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (Causal KV-Cache)', language: 'python', code: pytorchAttention, filename: 'attention_kv.py' },
+		{ label: 'JAX (Scaled Dot-Product)', language: 'python', code: jaxAttention, filename: 'jax_attention.py' }
+	]}
+/>
+
+---
+
+## 5. From Quadratic Attention to KV-Cache: Code Diff
+
+Inspect the code evolution transitioning from naive quadratic sequence attention to autoregressive KV-cached decoding:
+
+<CodeDiff
+	original={naiveForward}
+	modified={kvCacheForward}
+	language="python"
+	filename="attention_forward_evolution.py"
+	viewMode="split"
+/>

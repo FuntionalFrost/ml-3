@@ -1,0 +1,36 @@
+---
+title: "Loss Surfaces & Modern Optimizers"
+description: "SGD with momentum, RMSprop, AdamW (decoupled weight decay), and cosine warmup scheduling."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of loss surfaces & modern optimizers.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \quad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2, \quad \theta_t = \theta_{t-1} - \alpha \left( \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} + \lambda \theta_{t-1} \right)$$
+
+## 2. Non-Convex Optimization Dynamics
+
+Deep loss surfaces are riddled with saddle points and high-curvature ravines. Momentum accumulates past directional velocity to escape flat plateaus.
+
+## 3. Decoupled Weight Decay in AdamW
+
+Loshchilov & Hutter (2017) demonstrated that standard L2 regularization in Adam alters the effective decay rate inversely proportional to gradient variance. AdamW restores true weight decay.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

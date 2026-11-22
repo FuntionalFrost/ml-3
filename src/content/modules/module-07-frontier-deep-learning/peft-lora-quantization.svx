@@ -1,0 +1,36 @@
+---
+title: "Model Adaptation: LoRA, QLoRA & Quantization"
+description: "Low-Rank Adaptation matrix factorization, NF4 numeric formats, AWQ activation preservation, and GGUF."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of model adaptation: lora, qlora & quantization.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$W = W_0 + \Delta W = W_0 + \frac{\alpha}{r} B A, \quad B \in \mathbb{R}^{d \times r}, \, A \in \mathbb{R}^{r \times k}, \, r \ll \min(d, k)$$
+
+## 2. Low-Rank Adaptation (LoRA)
+
+Weight update matrices $\Delta W$ have extremely low intrinsic dimensionality. Factoring updates into product matrices $B A$ reduces trainable parameters by 99% while freezing base model weights.
+
+## 3. Post-Training Quantization: AWQ & NF4
+
+Quantizing weights to 4-bit integers reduces memory by 75%. Activation-aware Weight Quantization (AWQ) protects top 1% salient weights from precision loss.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

@@ -1,0 +1,36 @@
+---
+title: "Efficient Architectures: MoE & State-Space Models"
+description: "Sparse Mixture of Experts (MoE routing, auxiliary loss) and Linear Attention / State-Space Models (Mamba)."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of efficient architectures: moe & state-space models.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$y = \sum_{i=1}^E G(x)_i E_i(x), \quad G(x) = \text{Softmax}(\text{TopK}(H(x), k))$$
+
+## 2. Sparse Mixture of Experts (MoE)
+
+MoE routes token representations conditionally through a subset of expert feed-forward networks, scaling model capacity to trillions of parameters while keeping inference FLOPs constant.
+
+## 3. Continuous State-Space Models (Mamba / S4)
+
+Structured state-space models reformulate sequence modeling via continuous linear ODEs discretized into linear recurrences, achieving linear $\mathcal{O}(L)$ compute complexity.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

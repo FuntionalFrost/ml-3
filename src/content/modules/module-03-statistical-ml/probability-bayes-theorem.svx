@@ -1,0 +1,41 @@
+---
+title: "Probability Foundations & Bayes' Theorem"
+description: "Probability spaces, Bayes theorem, conjugate priors, and Naive Bayes."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import BayesPopulationVisualizer from '#lib/components/widgets/BayesPopulationVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of probability foundations & bayes' theorem.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$P(\theta \mid \mathcal{D}) = \frac{P(\mathcal{D} \mid \theta) P(\theta)}{P(\mathcal{D})} = \frac{P(\mathcal{D} \mid \theta) P(\theta)}{\int P(\mathcal{D} \mid \theta') P(\theta') \, d\theta'}$$
+
+## 2. Bayesian Inference Foundation
+
+Bayes' theorem updates subjective prior beliefs $P(\theta)$ in light of observed empirical evidence $\mathcal{D}$ to compute the posterior density $P(\theta \mid \mathcal{D})$.
+
+## 3. The Conditional Independence Assumption in Naive Bayes
+
+By assuming features are mutually independent conditioned on class label $y$, the intractable joint likelihood factors as $P(x_1, \dots, x_d \mid y) = \prod_{j=1}^d P(x_j \mid y)$.
+
+
+## 4. Interactive Base Rate Fallacy Simulator
+
+<BayesPopulationVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

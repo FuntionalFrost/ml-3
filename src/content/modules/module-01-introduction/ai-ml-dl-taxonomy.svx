@@ -1,0 +1,135 @@
+---
+title: "AI vs. ML vs. DL Taxonomy & Inductive Bias"
+description: "No Free Lunch theorem, formal inductive bias, architectural priors (CNNs, Transformers, GNNs), and parametric vs. non-parametric hypothesis classes."
+order: 1
+estimatedMinutes: 35
+difficulty: Foundational
+tags: ["Taxonomy", "Inductive Bias", "No Free Lunch", "Parametric Models"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import ModelZooExplorer from '#lib/components/widgets/ModelZooExplorer.svelte';
+	import { CodeDiff } from 'yaxa-svelte';
+
+	const mlpCode = `import torch
+import torch.nn as nn
+
+# Weak inductive bias: all-to-all dense connections
+# For a 64x64 RGB image (12,288 inputs) -> 12,288 hidden units:
+# Parameter count = 12,288 * 12,288 ≈ 151 Million parameters!
+dense_layer = nn.Linear(64 * 64 * 3, 64 * 64 * 3)`;
+
+	const cnnCode = `import torch
+import torch.nn as nn
+
+# Strong spatial inductive bias: locality + translation equivariance
+# 3x3 kernel shared across all spatial coordinates:
+# Parameter count = (3 * 3 * 3) * 3 + 3 = 84 parameters!
+conv_layer = nn.Conv2d(in_channels=3, out_channels=3, kernel_size=3, padding=1)`;
+
+	const pytorchBiasExample = `import torch
+import torch.nn as nn
+
+class InductiveBiasComparison(nn.Module):
+    def __init__(self, image_size: int = 32, channels: int = 3):
+        super().__init__()
+        flat_dim = channels * image_size * image_size
+
+        # 1. Permutation-agnostic dense prior (high sample complexity)
+        self.mlp = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(flat_dim, 256),
+            nn.GELU()
+        )
+
+        # 2. Local translation-equivariant prior (low sample complexity on vision)
+        self.cnn = nn.Sequential(
+            nn.Conv2d(channels, 32, kernel_size=3, padding=1),
+            nn.GELU(),
+            nn.AdaptiveAvgPool2d((1, 1)),
+            nn.Flatten()
+        )
+
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.mlp(x), self.cnn(x)`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Understand why machine learning is mathematically impossible without <strong>inductive bias</strong>, how the No Free Lunch theorem constrains generalization, and how modern deep learning architectures encode structural priors directly into parameterizations.
+</Callout>
+
+---
+
+## 1. AI vs. ML vs. Deep Learning Taxonomy
+
+While often conflated, these three layers represent nested formalisms of computational intelligence:
+
+* **Artificial Intelligence (AI)**: Any system that perceives an environment and chooses actions maximizing expected utility—including symbolic logic, constraint solvers, and heuristic search ($A^*$).
+* **Machine Learning (ML)**: Algorithms that optimize a parameterized hypothesis $f_\theta \in \mathcal{H}$ from empirical data $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^N$ to minimize expected risk rather than relying on hand-coded rules.
+* **Deep Learning (DL)**: A subset of ML where $f_\theta = g_L \circ g_{L-1} \circ \dots \circ g_1$ composes hierarchical, differentiable representation layers trained end-to-end via reverse-mode automatic differentiation.
+
+$$\mathcal{H} = \{f_\theta : \mathcal{X} \to \mathcal{Y} \mid \theta \in \Theta\}$$
+
+---
+
+## 2. The No Free Lunch Theorem & Inductive Bias
+
+A learning algorithm cannot generalize beyond observed training samples without prior assumptions about the target function. This set of assumptions is formalized as **inductive bias**.
+
+<Callout type="proof" title="The No Free Lunch Theorem (Wolpert, 1996)" collapsible={true} defaultOpen={true}>
+
+Consider a finite input space $\mathcal{X}$ and binary target $y \in \{0, 1\}$. If we assume a uniform prior over all $2^{|\mathcal{X}|}$ possible target functions $f : \mathcal{X} \to \{0, 1\}$, then for any two learning algorithms $\mathcal{A}_1$ and $\mathcal{A}_2$ trained on $m < |\mathcal{X}|$ distinct examples:
+
+$$\mathbb{E}_{f}\left[ \text{Error}_{\text{off-training}}(\mathcal{A}_1(S)) \right] = \mathbb{E}_{f}\left[ \text{Error}_{\text{off-training}}(\mathcal{A}_2(S)) \right] = \frac{1}{2}$$
+
+**Implication**: Averaged over all possible data-generating distributions, *every* learning algorithm performs identically to random guessing on unseen points! Real-world learning succeeds solely because natural distributions are non-uniform (smooth, compositional, sparse, or symmetric), allowing well-matched **inductive biases** to generalize. $\blacksquare$
+</Callout>
+
+### Forms of Inductive Bias
+
+1. **Restriction Bias (Hypothesis Space $\mathcal{H}$)**: Constraining the functional family itself (e.g., linear hyperplanes $w^T x + b$, or rank-$r$ matrices).
+2. **Preference Bias (Regularization & Optimization)**: Preferring simpler or smoother solutions inside $\mathcal{H}$ via explicit penalties ($\lambda \|w\|_2^2$) or implicit optimization geometry (e.g., SGD converging to flat minima).
+3. **Relational / Architectural Bias**: Encoding domain symmetries (equivariance or invariance) directly into tensor operations.
+
+---
+
+## 3. Architectural Inductive Biases in Deep Learning
+
+Different deep learning backbones trade off **expressivity** against **sample efficiency** through their structural priors:
+
+| Architecture | Structural Inductive Bias | Symmetry / Invariance | Best-Matched Domain |
+| :--- | :--- | :--- | :--- |
+| **MLP** | All-to-all dense connectivity | None (weakest bias) | Tabular / unstructured vectors |
+| **CNN** | Spatial locality & weight sharing | Translation equivariance | Images, spatial grids, audio |
+| **RNN / SSM** | Sequential Markovian state | Time-shift invariance | Time series, streaming control |
+| **Transformer** | Pairwise token attention | Permutation equivariance (broken by RoPE) | Language, multimodal sequences |
+| **GNN** | Local neighborhood message passing | Graph isomorphism invariance | Molecules, social/citation graphs |
+
+<CodeDiff
+	original={mlpCode}
+	modified={cnnCode}
+	language="python"
+	filename="inductive_bias_parameter_sharing.py"
+	viewMode="split"
+/>
+
+---
+
+## 4. Parametric vs. Non-Parametric Hypothesis Spaces
+
+* **Parametric Models**: Summarize data through a fixed-size parameter vector $\theta \in \mathbb{R}^k$ whose dimensionality $k$ is independent of dataset size $N$ (e.g., Logistic Regression, Transformers). Inference is $\mathcal{O}(1)$ in $N$, but capacity is bounded by $k$.
+* **Non-Parametric Models**: Retain training examples or grow effective hypothesis complexity dynamically as $N \to \infty$ (e.g., $k$-NN, Kernel SVMs, Gaussian Processes). They achieve universal consistency in the limit, at the cost of $\mathcal{O}(N)$ or $\mathcal{O}(N^2)$ inference/memory scaling.
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (Architectural Priors)', language: 'python', code: pytorchBiasExample, filename: 'inductive_bias.py' }
+	]}
+/>
+
+---
+
+## 5. Interactive Model Zoo & Taxonomy Explorer
+
+<ModelZooExplorer />

@@ -1,0 +1,44 @@
+---
+title: "Probabilistic OLS & Logistic Regression"
+description: "Deriving OLS under Gaussian noise and Logistic Regression under Bernoulli likelihood."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import RegressionOptimizerVisualizer from '#lib/components/widgets/RegressionOptimizerVisualizer.svelte';
+	import LogisticOutlierVisualizer from '#lib/components/widgets/LogisticOutlierVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of probabilistic ols & logistic regression.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$y_i = \mathbf{w}^T x_i + \epsilon_i, \quad \epsilon_i \sim \mathcal{N}(0, \sigma^2) \implies P(y_i \mid x_i; \mathbf{w}) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left( -\frac{(y_i - \mathbf{w}^T x_i)^2}{2\sigma^2} \right)$$
+
+## 2. Derivation of Ordinary Least Squares from Maximum Likelihood
+
+Minimizing squared errors is not an arbitrary heuristic: it is the exact maximum likelihood estimator when observation errors follow an independent Gaussian distribution.
+
+## 3. Logistic Regression as Generalized Linear Model
+
+Under a Bernoulli likelihood $y_i \in \{0, 1\}$, the canonical logit link function yields the logistic sigmoid $\sigma(\mathbf{w}^T x_i)$, maximizing the binary cross-entropy objective.
+
+
+## 4. Interactive Simulators: Optimization &amp; Outlier Robustness
+
+<RegressionOptimizerVisualizer />
+
+<LogisticOutlierVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

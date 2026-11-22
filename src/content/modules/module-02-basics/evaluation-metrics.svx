@@ -1,0 +1,41 @@
+---
+title: "Evaluation Metrics & Diagnostic Curves"
+description: "Confusion matrix mechanics, ROC-AUC integrals, Precision-Recall balance, Log-Loss, and calibration."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import StructuralRiskVisualizer from '#lib/components/widgets/StructuralRiskVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of evaluation metrics & diagnostic curves.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\text{ROC-AUC} = \int_0^1 \text{TPR}(\text{FPR}^{-1}(t)) \, dt$$
+
+## 2. Threshold-Invariant Diagnostics: ROC vs. PR
+
+In highly imbalanced datasets, the ROC curve paints an overly optimistic picture because the false positive rate denominator includes the dominant negative class. Precision-Recall curves isolate true performance on rare positive instances.
+
+## 3. Probabilistic Calibration & Log-Loss
+
+Accurate classification requires well-calibrated probabilities. Brier score and cross-entropy penalize overconfident incorrect predictions.
+
+
+## 4. Interactive Structural Risk Minimization Simulator
+
+<StructuralRiskVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

@@ -1,0 +1,36 @@
+---
+title: "Preprocessing & Feature Engineering"
+description: "Standardization, MinMax scaling, robust statistics, imputation, and high-cardinality encodings."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of preprocessing & feature engineering.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$z = \frac{x - \mu}{\sigma}, \quad x_{\text{scaled}} = \frac{x - x_{\min}}{x_{\max} - x_{\min}}$$
+
+## 2. Mathematical Mechanics of Scaling
+
+Features with vastly divergent scales distort distance metrics in k-NN/SVM and cause ill-conditioned loss contours in gradient-based optimization.
+
+## 3. Categorical Representations: One-Hot to Target Encodings
+
+High-cardinality variables require smoothed empirical Bayes target encoding with smoothing parameter $m$ to prevent overfitting on rare categories.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

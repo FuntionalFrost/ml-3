@@ -1,0 +1,41 @@
+---
+title: "ML Lifecycle & Data Leakage"
+description: "Leakage vectors in preprocessing, temporal split integrity, and ethical considerations."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import KFoldValidationVisualizer from '#lib/components/widgets/KFoldValidationVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of ml lifecycle & data leakage.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{test}}}[\ell(f(x), y)] \gg \mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{train}}}[\ell(f(x), y)]$$
+
+## 2. Data Leakage Vectors in Production
+
+Data leakage occurs whenever training features inadvertently contain information about the target variable that will not be available at inference time, leading to catastrophic test-time performance collapse.
+
+## 3. Temporal and Group Partitioning
+
+Random train-test splits violate independence assumptions when data exhibits temporal autocorrelation or group clustering. Strictly partitioned chronological splits are mandatory for financial and sequential datasets.
+
+
+## 4. Interactive K-Fold Cross-Validation Simulator
+
+<KFoldValidationVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

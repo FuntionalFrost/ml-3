@@ -1,0 +1,36 @@
+---
+title: "Clustering: K-Means++, Hierarchical & Density"
+description: "Voronoi tessellation, K-Means++ convergence proofs, Ward agglomeration, and DBSCAN/HDBSCAN."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of clustering: k-means++, hierarchical & density.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\mathcal{J} = \sum_{k=1}^K \sum_{x_i \in C_k} \|x_i - \mu_k\|^2, \quad P(x) = \frac{D(x)^2}{\sum_{x'} D(x')^2}$$
+
+## 2. K-Means++ Probabilistic Seeding
+
+Standard Lloyd initialization is susceptible to arbitrarily poor local minima. K-Means++ chooses initial cluster centers with probability proportional to squared distance, guaranteeing an $\mathcal{O}(\log K)$ competitive ratio.
+
+## 3. Density-Based Spatial Clustering (DBSCAN & HDBSCAN)
+
+Unlike partition methods that enforce convex spherical clusters, DBSCAN traverses density-connected components to uncover arbitrary non-linear manifolds while identifying noise outliers.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

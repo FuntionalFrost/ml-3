@@ -1,0 +1,134 @@
+---
+title: "LLM Pre-Training, Tokenization & Scaling Laws"
+description: "Byte-Pair Encoding (BPE), causal next-token prediction, context window extrapolation, Chinchilla compute-optimal scaling laws, and 3D parallelism."
+order: 2
+estimatedMinutes: 45
+difficulty: Frontier
+tags: ["Pre-Training", "Tokenization", "BPE", "Scaling Laws", "Context Window"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const pretrainCode = `import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+def causal_lm_loss(
+    model: nn.Module,
+    input_ids: torch.Tensor,
+    ignore_index: int = -100
+) -> torch.Tensor:
+    """
+    Standard autoregressive next-token prediction pre-training objective.
+    input_ids: (Batch, SeqLen)
+    """
+    logits = model(input_ids)  # (B, L, VocabSize)
+
+    # Shift logits and targets by 1 token: predict x_{t+1} from x_{<=t}
+    shift_logits = logits[:, :-1, :].contiguous()
+    shift_labels = input_ids[:, 1:].contiguous()
+
+    # Cross-entropy over flattened token dimension
+    loss = F.cross_entropy(
+        shift_logits.view(-1, shift_logits.size(-1)),
+        shift_labels.view(-1),
+        ignore_index=ignore_index
+    )
+    return loss`;
+
+	const bpeCode = `from collections import Counter
+
+def get_pair_stats(vocab: dict[tuple[str, ...], int]) -> Counter:
+    pairs = Counter()
+    for word, freq in vocab.items():
+        for i in range(len(word) - 1):
+            pairs[(word[i], word[i + 1])] += freq
+    return pairs
+
+def merge_vocab(pair: tuple[str, str], vocab: dict[tuple[str, ...], int]):
+    merged_vocab = {}
+    bigram = pair
+    replacement = pair[0] + pair[1]
+    for word, freq in vocab.items():
+        new_word = []
+        i = 0
+        while i < len(word):
+            if i < len(word) - 1 and (word[i], word[i + 1]) == bigram:
+                new_word.append(replacement)
+                i += 2
+            else:
+                new_word.append(word[i])
+                i += 1
+        merged_vocab[tuple(new_word)] = freq
+    return merged_vocab`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Master the full mechanics of foundation model <strong>pre-training</strong>: how raw text is compressed into subword tokens, how next-token prediction scales smoothly with compute, and how context windows are extended beyond training lengths.
+</Callout>
+
+---
+
+## 1. Tokenization: Mapping Raw Bytes to Discrete Sequences
+
+Before a Transformer processes language, raw UTF-8 strings must be discretized into integer token IDs from a fixed vocabulary $\mathcal{V}$ of size $V = |\mathcal{V}|$ (typically $32{,}000$ to $128{,}000+$).
+
+* **Byte-Pair Encoding (BPE)**: Iteratively merges the most frequent adjacent byte/character pair in a corpus until reaching target vocabulary size $V$.
+* **Compression Efficiency vs. Embedding Cost**: Larger vocabularies compress text into fewer tokens (effectively expanding the semantic **context window** for a fixed token budget $L$), at the cost of a larger embedding matrix $W_E \in \mathbb{R}^{V \times d_{\text{model}}}$.
+
+---
+
+## 2. Causal Language Modeling Objective
+
+Foundation models are pre-trained via self-supervised **next-token prediction**. Using the chain rule of probability, the joint probability of a token sequence $\mathbf{x} = (x_1, x_2, \dots, x_T)$ factorizes autoregressively:
+
+$$P_\theta(\mathbf{x}) = \prod_{t=1}^{T} P_\theta(x_t \mid x_1, x_2, \dots, x_{t-1})$$
+
+Minimizing the negative log-likelihood over a massive web-scale corpus $\mathcal{D}$ yields the **Causal Language Modeling (CLM)** cross-entropy objective:
+
+$$\mathcal{L}_{\text{CLM}}(\theta) = -\mathbb{E}_{\mathbf{x} \sim \mathcal{D}} \left[ \frac{1}{T} \sum_{t=1}^{T} \log P_\theta(x_t \mid x_{<t}) \right]$$
+
+<Callout type="pitfall" title="Why Next-Token Prediction Induces World Knowledge">
+Minimizing cross-entropy on trillions of diverse tokens forces the model to compress syntax, factual knowledge, code structure, and logical dependencies into shared representations. However, a base pre-trained model $\pi_{\text{base}}$ only predicts likely internet continuations—it requires <strong>post-training</strong> (SFT + RLHF/DPO/GRPO) to follow instructions safely and reliably.
+</Callout>
+
+---
+
+## 3. Compute-Optimal Scaling Laws (Chinchilla)
+
+Pre-training performance exhibits predictable power-law relationships across orders of magnitude in **Compute** ($C$ in FLOPs), **Parameters** ($N$), and **Dataset Tokens** ($D$).
+
+For a dense Transformer, training compute scales approximately as:
+
+$$C \approx 6 N D$$
+
+Under a fixed compute budget $C$, Kaplan et al. (2020) and Hoffmann et al. (2022, **Chinchilla**) modeled the irreducible + reducible pre-training loss:
+
+$$L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}$$
+
+Solving the constrained minimization $\min_{N, D} L(N, D)$ subject to $6ND = C$ reveals that parameters and tokens should scale **equally** ($N_{\text{opt}} \propto C^{0.50}$, $D_{\text{opt}} \propto C^{0.50}$)—yielding the empirical **Chinchilla rule of thumb** of roughly **20 training tokens per model parameter** (though inference-focused models like Llama 3 intentionally over-train past $100+$ tokens/parameter to shrink serving costs).
+
+---
+
+## 4. Context Window Scaling & Long-Context Pre-Training
+
+Transformers trained at context length $L_{\text{train}}$ (e.g., $4{,}096$ tokens) fail to generalize when evaluated at $L_{\text{eval}} \gg L_{\text{train}}$ due to out-of-distribution RoPE phase angles and attention entropy dilution.
+
+Modern pre-training pipelines solve this via **Mid-Training Context Extension**:
+1. **RoPE Base Frequency Scaling (ABF / YaRN)**: Increasing the rotary base $\theta_{\text{base}}$ from $10{,}000$ to $500{,}000+$ slows down high-frequency rotation wavelengths so relative phases remain in-distribution up to $128\text{k}$–$1\text{M}$ tokens.
+2. **Ring Attention / Sequence Parallelism**: Distributes long sequences across multiple GPUs by passing Key-Value blocks in a ring topology, bypassing single-GPU HBM limits.
+
+---
+
+## 5. Pre-Training Infrastructure & Code
+
+Modern multi-trillion-token runs combine **3D Parallelism** (Data Parallelism / ZeRO, Tensor Parallelism intra-node, Pipeline Parallelism inter-node) with mixed-precision `BF16` / `FP8` arithmetic.
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (Causal LM Loss)', language: 'python', code: pretrainCode, filename: 'pretrain_loss.py' },
+		{ label: 'Python (BPE Tokenizer Step)', language: 'python', code: bpeCode, filename: 'bpe_merge.py' }
+	]}
+/>

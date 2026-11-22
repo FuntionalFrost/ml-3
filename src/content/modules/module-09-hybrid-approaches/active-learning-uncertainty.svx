@@ -1,0 +1,36 @@
+---
+title: "Active Learning & Uncertainty Estimation"
+description: "Entropy sampling, Bayesian Neural Networks, Monte Carlo Dropout, and clustering for optimal annotation budgets."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of active learning & uncertainty estimation.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\mathbb{H}(y \mid x) = -\sum_{c} P(y=c \mid x) \log P(y=c \mid x)$$
+
+## 2. Epistemic vs. Aleatoric Uncertainty
+
+Aleatoric uncertainty stems from irreducible observational noise, whereas epistemic uncertainty reflects model ignorance due to sparse data coverage. Active learning queries samples with high epistemic variance.
+
+## 3. Query-by-Committee & Diversity Hybridization
+
+Pure uncertainty sampling risks clustering queries around outlier noise. Hybrid acquisition functions combine entropy scoring with k-Means representative clustering across feature representations.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

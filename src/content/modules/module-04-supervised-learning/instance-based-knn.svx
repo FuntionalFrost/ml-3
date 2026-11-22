@@ -1,0 +1,41 @@
+---
+title: "Instance-Based Learning & Metric Spaces"
+description: "k-NN asymptotic error bounds, Minkowski distances, KD-Trees, Ball-Trees, and dimensionality curse."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import ParametricVsKnnVisualizer from '#lib/components/widgets/ParametricVsKnnVisualizer.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of instance-based learning & metric spaces.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$R^* \le R(1\text{-NN}) \le 2 R^* (1 - R^*)$$
+
+## 2. Cover-Hart Asymptotic Theoretical Guarantees
+
+As sample size $N \to \infty$, the risk of the simple 1-Nearest Neighbor classifier is bounded by at most twice the optimal Bayes error rate $R^*$.
+
+## 3. The Curse of Dimensionality & Spatial Partitioning
+
+In high-dimensional spaces ($d > 50$), distance concentration causes all pairwise Euclidean distances to become uniformly equidistant, breaking naive nearest neighbor search.
+
+
+## 4. Interactive Parametric vs. k-NN Simulator
+
+<ParametricVsKnnVisualizer />
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

@@ -1,0 +1,36 @@
+---
+title: "Parameter Estimation: MLE vs. MAP"
+description: "Likelihood maximization, log-likelihood concavity, score function, Fisher Information, and MAP estimation."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of parameter estimation: mle vs. map.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$\hat{\theta}_{\text{MLE}} = \arg\max_\theta \sum_{i=1}^N \log P(x_i \mid \theta), \quad \hat{\theta}_{\text{MAP}} = \arg\max_\theta \left[ \sum_{i=1}^N \log P(x_i \mid \theta) + \log P(\theta) \right]$$
+
+## 2. Maximum Likelihood Estimation (MLE)
+
+MLE selects parameters that maximize the probability of generating the observed training sample, asymptotically achieving the Cramér-Rao lower bound.
+
+## 3. Maximum A Posteriori (MAP) as Regularization
+
+When the prior $P(\theta) \sim \mathcal{N}(0, \sigma_0^2 I)$ is Gaussian, MAP estimation is mathematically identical to L2 Ridge regularization.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

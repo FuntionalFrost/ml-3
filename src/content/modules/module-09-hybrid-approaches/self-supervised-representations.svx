@@ -1,0 +1,140 @@
+---
+title: "Representation Learning & Autoencoders (VAE, MAE, SimCLR)"
+description: "Manifold hypothesis, Denoising & Variational Autoencoders (ELBO derivation), Masked Autoencoders (MAE), InfoNCE contrastive learning, and linear probing."
+order: 1
+estimatedMinutes: 45
+difficulty: Advanced
+tags: ["Representation Learning", "Autoencoders", "VAE", "MAE", "SimCLR"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const vaeCode = `import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class VariationalAutoencoder(nn.Module):
+    def __init__(self, input_dim: int = 784, latent_dim: int = 32):
+        super().__init__()
+        self.encoder = nn.Sequential(nn.Linear(input_dim, 256), nn.GELU())
+        self.fc_mu = nn.Linear(256, latent_dim)
+        self.fc_logvar = nn.Linear(256, latent_dim)
+
+        self.decoder = nn.Sequential(
+            nn.Linear(latent_dim, 256),
+            nn.GELU(),
+            nn.Linear(256, input_dim)
+        )
+
+    def reparameterize(self, mu: torch.Tensor, logvar: torch.Tensor) -> torch.Tensor:
+        # z = mu + sigma * eps, allowing gradients to flow through stochastic sampling
+        std = torch.exp(0.5 * logvar)
+        eps = torch.randn_like(std)
+        return mu + eps * std
+
+    def forward(self, x: torch.Tensor):
+        h = self.encoder(x)
+        mu, logvar = self.fc_mu(h), self.fc_logvar(h)
+        z = self.reparameterize(mu, logvar)
+        recon_x = self.decoder(z)
+        return recon_x, mu, logvar
+
+def vae_elbo_loss(recon_x, x, mu, logvar):
+    recon_loss = F.mse_loss(recon_x, x, reduction='sum')
+    # Analytical KL(N(mu, sigma^2) || N(0, I))
+    kl_div = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp())
+    return (recon_loss + kl_div) / x.size(0)`;
+
+	const infoNceCode = `import torch
+import torch.nn.functional as F
+
+def info_nce_loss(z_i: torch.Tensor, z_j: torch.Tensor, temperature: float = 0.07) -> torch.Tensor:
+    """
+    SimCLR NT-Xent / InfoNCE contrastive loss for representation learning.
+    z_i, z_j: L2-normalized embeddings of shape (B, D) for two augmented views.
+    """
+    B = z_i.size(0)
+    z = torch.cat([F.normalize(z_i, dim=-1), F.normalize(z_j, dim=-1)], dim=0)  # (2B, D)
+
+    # Cosine similarity matrix scaled by temperature
+    sim = torch.matmul(z, z.T) / temperature
+    mask = torch.eye(2 * B, device=z.device, dtype=torch.bool)
+    sim.masked_fill_(mask, float('-inf'))
+
+    # Positive pairs: (i, i + B) and (i + B, i)
+    targets = torch.cat([torch.arange(B, 2 * B), torch.arange(0, B)]).to(z.device)
+    return F.cross_entropy(sim, targets)`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Learn how deep networks discover structured, transferable latent spaces without human labels—comparing generative bottleneck compression in <strong>Autoencoders (AE, VAE, MAE)</strong> against discriminative <strong>Contrastive Representation Learning (SimCLR / InfoNCE)</strong>.
+</Callout>
+
+---
+
+## 1. The Manifold Hypothesis & Representation Learning
+
+Real-world high-dimensional observations (e.g., megapixel images or token sequences in $\mathbb{R}^D$) do not fill ambient space uniformly; they concentrate near a much lower-dimensional nonlinear manifold $\mathcal{M} \subset \mathbb{R}^D$ of intrinsic dimension $d \ll D$.
+
+**Representation Learning** aims to learn an encoder $f_\theta : \mathcal{X} \to \mathbb{R}^d$ mapping raw inputs onto disentangled latent coordinates $z = f_\theta(x)$ where downstream tasks become linearly separable.
+
+### Evaluating Representations: Linear Probing vs. Fine-Tuning
+To measure representation quality without confounding effects, practitioners freeze the pre-trained encoder $f_\theta$ and train only a single linear classifier $W z + b$ (**Linear Probing**) on labeled downstream data. High linear-probe accuracy proves that semantic structure is explicitly encoded in the geometry of $z$.
+
+---
+
+## 2. Autoencoders: Bottleneck Compression & Reconstruction
+
+An **Autoencoder** pairs an encoder $f_\theta(x) = z$ with a decoder $g_\phi(z) = \hat{x}$ trained to reconstruct the input under a structural bottleneck:
+
+$$\mathcal{L}_{\text{AE}}(\theta, \phi) = \mathbb{E}_{x \sim \mathcal{D}} \left[ \| x - g_\phi(f_\theta(x)) \|_2^2 \right]$$
+
+* **Undercomplete Autoencoders**: Force $\dim(z) < \dim(x)$. With linear layers and MSE loss, the optimal subspace spans the top principal components (PCA); nonlinear MLPs learn curved manifolds.
+* **Denoising Autoencoders (DAE)**: Corrupt input $\tilde{x} \sim q(\tilde{x} \mid x)$ and train $g_\phi(f_\theta(\tilde{x})) \approx x$, preventing trivial identity copying even when overcomplete ($\dim(z) > \dim(x)$).
+
+---
+
+## 3. Variational Autoencoders (VAE) & The ELBO
+
+Standard autoencoders map inputs to deterministic points, leaving holes in latent space that break random sampling. A **Variational Autoencoder (VAE)** models a continuous probabilistic generative process $p_\theta(x, z) = p(z) p_\theta(x \mid z)$ with an isotropic Gaussian prior $p(z) = \mathcal{N}(0, I)$.
+
+<Callout type="proof" title="Derivation of the Evidence Lower Bound (ELBO)" collapsible={true} defaultOpen={true}>
+
+Because the marginal likelihood $p_\theta(x) = \int p_\theta(x \mid z) p(z) \, dz$ is intractable, we introduce a learned amortized inference network $q_\phi(z \mid x) = \mathcal{N}(\mu_\phi(x), \text{diag}(\sigma_\phi^2(x)))$.
+
+Starting from $\log p_\theta(x)$ and taking the expectation under $q_\phi(z \mid x)$:
+
+$$\log p_\theta(x) = \mathbb{E}_{q_\phi(z \mid x)} \left[ \log \frac{p_\theta(x, z)}{q_\phi(z \mid x)} \right] + \mathbb{D}_{\text{KL}}\left( q_\phi(z \mid x) \parallel p_\theta(z \mid x) \right)$$
+
+Since $\mathbb{D}_{\text{KL}} \ge 0$, the first term forms the **Evidence Lower Bound (ELBO)**:
+
+$$\mathcal{L}_{\text{ELBO}}(\theta, \phi; x) = \underbrace{\mathbb{E}_{q_\phi(z \mid x)} \left[ \log p_\theta(x \mid z) \right]}_{\text{Reconstruction Fidelity}} - \underbrace{\mathbb{D}_{\text{KL}}\left( q_\phi(z \mid x) \parallel p(z) \right)}_{\text{Latent Prior Regularization}}$$
+
+**The Reparameterization Trick**: Sampling $z \sim q_\phi(z \mid x)$ directly blocks backpropagation. By expressing $z = \mu_\phi(x) + \sigma_\phi(x) \odot \epsilon$ with $\epsilon \sim \mathcal{N}(0, I)$, stochasticity is isolated to $\epsilon$, allowing exact pathwise gradients with respect to $\phi$. $\blacksquare$
+</Callout>
+
+---
+
+## 4. Masked Autoencoders (MAE) & Contrastive Learning (InfoNCE)
+
+Modern self-supervised foundation encoders split into two dominant paradigms:
+
+1. **Masked Autoencoders (MAE)**: Split an image into non-overlapping patches, randomly mask **75%** of patches, and encode only the visible 25% with a ViT encoder. A lightweight decoder then reconstructs missing pixel patches—forcing the encoder to learn high-level object geometry rather than local texture interpolation.
+2. **Contrastive Learning (SimCLR / CLIP)**: Pulls representations of positive pairs $(x, x^+)$ (two augmented views or image-text pairs) together while pushing apart $K-1$ negative samples via the **InfoNCE** objective:
+
+$$\mathcal{L}_{\text{InfoNCE}} = -\log \frac{\exp(\text{sim}(z_i, z_j)/\tau)}{\sum_{k=1}^{2B} \mathbb{1}_{[k \neq i]} \exp(\text{sim}(z_i, z_k)/\tau)}$$
+
+Minimizing $\mathcal{L}_{\text{InfoNCE}}$ maximizes a lower bound on the mutual information $I(Z_i; Z_j) \ge \log(2B - 1) - \mathcal{L}_{\text{InfoNCE}}$.
+
+---
+
+## 5. PyTorch Implementations
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (VAE + ELBO)', language: 'python', code: vaeCode, filename: 'vae_elbo.py' },
+		{ label: 'PyTorch (SimCLR InfoNCE)', language: 'python', code: infoNceCode, filename: 'infonce_loss.py' }
+	]}
+/>

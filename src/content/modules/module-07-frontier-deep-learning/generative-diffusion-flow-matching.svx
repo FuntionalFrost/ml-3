@@ -1,0 +1,36 @@
+---
+title: "Generative Models: Latent Diffusion & Flow Matching"
+description: "DDPM forward/reverse stochastic differential equations, classifier-free guidance, and Rectified Flow matching."
+order: 1
+estimatedMinutes: 30
+difficulty: Intermediate
+tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+</script>
+
+
+<Callout type="intuition" title="Core Learning Objective">
+Explore the mathematical formulation and engineering implementation of generative models: latent diffusion & flow matching.
+</Callout>
+
+---
+
+## 1. Mathematical Formulation
+
+$$q(x_t \mid x_{t-1}) = \mathcal{N}(x_t; \sqrt{1-\beta_t}x_{t-1}, \beta_t I), \quad \frac{dx}{dt} = v_\theta(x, t)$$
+
+## 2. Score-Based SDEs & Denoising Diffusion
+
+DDPMs destroy data structure via a forward Ornstein-Uhlenbeck diffusion process, then learn a reverse denoiser estimating score gradients $\nabla_x \log p_t(x)$.
+
+## 3. Flow Matching & Rectified Straight Velocity Vector Fields
+
+Flow matching replaces stochastic diffusion curves with straight-line probability trajectories between standard Gaussian priors and target data distributions, drastically reducing inference solver steps.
+
+
+<Callout type="walkthrough" title="Key Takeaway">
+Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+</Callout>

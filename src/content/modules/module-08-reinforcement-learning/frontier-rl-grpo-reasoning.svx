@@ -1,0 +1,141 @@
+---
+title: "Frontier RL: GRPO, Verifiable Rewards & Reasoning Models"
+description: "Test-time compute scaling, critic-free Group Relative Policy Optimization (GRPO), and RL with verifiable rewards (RLVR) for reasoning models."
+order: 3
+estimatedMinutes: 50
+difficulty: Frontier
+tags: ["GRPO", "Reasoning Models", "Verifiable Rewards", "Post-Training", "RLVR"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import { CodeDiff } from 'yaxa-svelte';
+
+	const ppoAdvantageCode = `# PPO requires a separate Critic (Value) Model V_phi(s)
+# Memory footprint: Policy + Reference + Reward + Critic (4x models!)
+values = critic_model(prompt_and_response_ids)
+advantages = compute_gae(rewards, values, gamma=1.0, lam=0.95)
+critic_loss = F.mse_loss(values, returns)`;
+
+	const grpoAdvantageCode = `# GRPO eliminates the Critic Model completely!
+# Sample a group of G responses {o_1, ..., o_G} for each prompt q
+group_rewards = verifier(prompts, group_outputs)  # shape: (B, G)
+mean_r = group_rewards.mean(dim=-1, keepdim=True)
+std_r = group_rewards.std(dim=-1, keepdim=True) + 1e-8
+advantages = (group_rewards - mean_r) / std_r`;
+
+	const grpoLossCode = `import torch
+import torch.nn.functional as F
+
+def compute_grpo_loss(
+    policy_logps: torch.Tensor,      # (B, G, T) current policy token log-probs
+    old_logps: torch.Tensor,         # (B, G, T) rollout policy token log-probs
+    ref_logps: torch.Tensor,         # (B, G, T) reference policy token log-probs
+    rewards: torch.Tensor,           # (B, G) scalar outcome rewards from verifier
+    response_mask: torch.Tensor,     # (B, G, T) 1 for generated tokens, 0 for padding
+    epsilon: float = 0.2,
+    beta: float = 0.04
+) -> torch.Tensor:
+    """
+    Group Relative Policy Optimization (GRPO) loss (Shao et al., DeepSeekMath).
+    """
+    # 1. Group-normalized relative advantages (no critic network required)
+    mean_r = rewards.mean(dim=-1, keepdim=True)
+    std_r = rewards.std(dim=-1, keepdim=True) + 1e-8
+    advantages = ((rewards - mean_r) / std_r).unsqueeze(-1)  # (B, G, 1)
+
+    # 2. Clipped importance-sampling surrogate objective
+    ratio = torch.exp(policy_logps - old_logps)
+    surr1 = ratio * advantages
+    surr2 = torch.clamp(ratio, 1.0 - epsilon, 1.0 + epsilon) * advantages
+    pg_loss = -torch.min(surr1, surr2)
+
+    # 3. Unbiased Schulman KL estimator against frozen reference policy
+    log_ratio_ref = ref_logps - policy_logps
+    kl_div = torch.exp(log_ratio_ref) - log_ratio_ref - 1.0
+
+    # 4. Mask padding tokens and average over sequence and group
+    per_token_loss = pg_loss + beta * kl_div
+    loss = (per_token_loss * response_mask).sum() / response_mask.sum().clamp(min=1.0)
+    return loss`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Understand how modern <strong>reasoning models</strong> (OpenAI o1/o3, DeepSeek-R1) shift scaling from pre-training parameters to <strong>post-training reinforcement learning</strong> and <strong>test-time compute</strong> using critic-free Group Relative Policy Optimization (GRPO) and verifiable rewards.
+</Callout>
+
+---
+
+## 1. Reasoning Models & Test-Time Compute Scaling
+
+Traditional autoregressive LLMs allocate a fixed amount of computation per generated token regardless of problem difficulty. **Reasoning models** break this bottleneck by generating an internal **Chain-of-Thought (CoT)** scratchpad inside `<think>...</think>` tokens before emitting a final answer.
+
+Formally, autoregressive reasoning is modeled as a **Markov Decision Process (MDP)**:
+* **State $s_t$**: Prompt $q$ concatenated with generated reasoning tokens $(o_1, \dots, o_{t-1})$.
+* **Action $a_t$**: Sampling the next token $o_t \sim \pi_\theta(\cdot \mid s_t)$.
+* **Terminal Reward $R(q, o)$**: Evaluated at the end of the trajectory when the end-of-sequence token is emitted.
+
+By optimizing trajectories with Reinforcement Learning, models spontaneously learn **search algorithms in token space**: decomposing subproblems, backtracking from dead ends, and self-verifying intermediate steps.
+
+---
+
+## 2. RL with Verifiable Rewards (RLVR)
+
+In standard RLHF, policies are trained against a learned neural reward model $r_\psi(x, y)$. Because $r_\psi$ is an imperfect proxy, policies inevitably suffer from **reward hacking** (e.g., generating verbose, confident-sounding nonsense that tricks the reward model).
+
+**RL with Verifiable Rewards (RLVR)** restricts post-training to domains with **deterministic, programmatic ground-truth verifiers**:
+* **Mathematics**: Symbolic equivalence checkers (SymPy) verifying final boxed answers.
+* **Code Engineering**: Sandboxed unit test suites returning binary pass/fail signals.
+* **Formal Verification**: Proof assistants (such as **Lean 4**) checking logical validity.
+
+$$r(q, o) = r_{\text{accuracy}}(q, o) + \lambda_{\text{format}} \, r_{\text{format}}(o) \in \{0, 1 + \lambda_{\text{format}}\}$$
+
+Because the verifier cannot be fooled by style or sycophancy, RL optimization pressure maps directly to genuine problem-solving accuracy.
+
+---
+
+## 3. Group Relative Policy Optimization (GRPO)
+
+Standard PPO requires training a **Critic (Value) network** $V_\phi(s_t)$ of the same size as the policy LLM to estimate token-level baselines—doubling GPU memory and complicating distributed training for sparse, terminal-only rewards.
+
+Introduced in DeepSeekMath and DeepSeek-R1, **GRPO** eliminates the Critic network entirely by sampling a group of $G$ candidate outputs $\{o_1, o_2, \dots, o_G\}$ from the old policy $\pi_{\theta_{\text{old}}}(\cdot \mid q)$ for each prompt $q$.
+
+<Callout type="proof" title="Mathematical Formulation of GRPO" collapsible={true} defaultOpen={true}>
+
+**Step 1: Group-Relative Advantage Normalization**
+Score each completion $o_i$ with the verifiable reward function $r_i = R(q, o_i)$. The advantage for every token $t$ in completion $o_i$ is computed by standardizing across the group:
+
+$$\hat{A}_{i, t} = \frac{r_i - \text{mean}\left(\{r_1, \dots, r_G\}\right)}{\text{std}\left(\{r_1, \dots, r_G\}\right)}$$
+
+**Step 2: Clipped Surrogate Objective + Unbiased KL Regularization**
+Unlike PPO (which folds the KL penalty into the per-token reward), GRPO adds an unbiased, strictly non-negative Schulman KL estimator directly to the loss:
+
+$$\mathbb{D}_{\text{KL}}\left(\pi_\theta \parallel \pi_{\text{ref}}\right) = \frac{\pi_{\text{ref}}(o_{i,t} \mid q, o_{i,<t})}{\pi_\theta(o_{i,t} \mid q, o_{i,<t})} - \log \frac{\pi_{\text{ref}}(o_{i,t} \mid q, o_{i,<t})}{\pi_\theta(o_{i,t} \mid q, o_{i,<t})} - 1$$
+
+The full GRPO maximization objective is:
+
+$$\mathcal{J}_{\text{GRPO}}(\theta) = \mathbb{E}_{q \sim \mathcal{D}, \{o_i\}_{i=1}^G \sim \pi_{\theta_{\text{old}}}} \left[ \frac{1}{G} \sum_{i=1}^{G} \frac{1}{|o_i|} \sum_{t=1}^{|o_i|} \left( \min\left( \rho_{i,t}\hat{A}_{i,t}, \; \text{clip}(\rho_{i,t}, 1-\epsilon, 1+\epsilon)\hat{A}_{i,t} \right) - \beta \, \mathbb{D}_{\text{KL}}(\pi_\theta \parallel \pi_{\text{ref}}) \right) \right]$$
+
+where $\rho_{i,t} = \frac{\pi_\theta(o_{i,t} \mid q, o_{i,<t})}{\pi_{\theta_{\text{old}}}(o_{i,t} \mid q, o_{i,<t})}$. $\blacksquare$
+</Callout>
+
+<CodeDiff
+	original={ppoAdvantageCode}
+	modified={grpoAdvantageCode}
+	language="python"
+	filename="ppo_vs_grpo_advantage.py"
+	viewMode="split"
+/>
+
+---
+
+## 4. Emergent Reasoning & PyTorch Implementation
+
+When trained purely with RLVR (e.g., DeepSeek-R1-Zero) without supervised reasoning traces, models exhibit a spontaneous **"Aha Moment"**: average response length grows steadily over training steps as the model discovers that allocating more test-time thinking tokens to re-evaluate hypotheses yields higher verifiable reward.
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (GRPO Loss)', language: 'python', code: grpoLossCode, filename: 'grpo_loss.py' }
+	]}
+/>
