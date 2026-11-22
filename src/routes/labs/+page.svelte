@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { Sparkles, ArrowRight } from '@lucide/svelte';
 	import ModelZooExplorer from '#lib/components/widgets/ModelZooExplorer.svelte';
 	import LearningParadigmsVisualizer from '#lib/components/widgets/LearningParadigmsVisualizer.svelte';
@@ -138,7 +139,10 @@
 		</div>
 
 		<a
-			href={activeLab.lessonHref}
+			href={resolve('/modules/[moduleSlug]/[lessonSlug]', {
+				moduleSlug: activeLab.lessonHref.split('/')[2],
+				lessonSlug: activeLab.lessonHref.split('/')[3]
+			})}
 			class="inline-flex w-fit items-center space-x-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
 		>
 			<span>Read {activeLab.moduleLabel} Lesson</span>

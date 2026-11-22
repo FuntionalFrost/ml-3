@@ -14,9 +14,6 @@
 
 	// DPO Loss = -log(sigmoid(implicitRewardDiff))
 	let dpoLoss = $derived(-Math.log(Math.max(1e-7, preferenceProb)).toFixed(4));
-
-	// Gradient scale factor: beta * sigma(r_rejected - r_chosen) = beta * (1 - preferenceProb)
-	let gradientScale = $derived((beta * (1 - preferenceProb)).toFixed(4));
 </script>
 
 <div class="my-8 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">

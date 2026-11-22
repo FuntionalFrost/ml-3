@@ -229,7 +229,7 @@
 			<path d={fitPath} fill="none" stroke="#6366f1" stroke-width="3" />
 
 			<!-- Data Points -->
-			{#each samples as pt}
+			{#each samples as pt, i (i)}
 				<circle
 					cx={toSvgX(pt.x)}
 					cy={toSvgY(pt.y)}

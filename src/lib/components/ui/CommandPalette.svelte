@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { getAllLessons, getModule } from '../../data/curriculum.js';
 	import type { LessonMeta } from '../../types/curriculum.js';
 	import { Search, Sparkles, BookOpen, ArrowRight, CornerDownLeft } from '@lucide/svelte';
@@ -73,7 +74,12 @@
 
 	function navigateToLesson(lesson: LessonMeta) {
 		isOpen = false;
-		goto(`/modules/${lesson.moduleSlug}/${lesson.slug}`);
+		goto(
+			resolve('/modules/[moduleSlug]/[lessonSlug]', {
+				moduleSlug: lesson.moduleSlug,
+				lessonSlug: lesson.slug
+			})
+		);
 	}
 </script>
 
@@ -126,7 +132,7 @@
 					</div>
 				{:else}
 					<div class="space-y-1">
-						{#each filteredLessons as lesson, i}
+						{#each filteredLessons as lesson, i (lesson.moduleSlug + '/' + lesson.slug)}
 							{@const mod = getModule(lesson.moduleSlug)}
 							<button
 								type="button"
@@ -172,7 +178,7 @@
 											{lesson.description}
 										</p>
 										<div class="flex flex-wrap gap-1 pt-0.5">
-											{#each lesson.tags as tag}
+											{#each lesson.tags as tag (tag)}
 												<span
 													class="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
 												>

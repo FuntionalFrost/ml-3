@@ -16,24 +16,26 @@
 		initialIndex?: number;
 	} = $props();
 
-	let activeIndex = $state(0);
-
-	$effect(() => {
-		activeIndex = initialIndex;
-	});
+	let activeOverride = $state<number | null>(null);
+	let activeIndex = $derived(activeOverride ?? initialIndex);
 
 	let currentTab = $derived(tabs[activeIndex] || tabs[0]);
 </script>
 
-<div class="my-6 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-900 shadow-sm dark:border-neutral-800">
+<div
+	class="my-6 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-900 shadow-sm dark:border-neutral-800"
+>
 	<!-- Tab Bar -->
-	<div class="flex items-center justify-between border-b border-neutral-800 bg-neutral-950/80 px-3 py-2 text-xs">
+	<div
+		class="flex items-center justify-between border-b border-neutral-800 bg-neutral-950/80 px-3 py-2 text-xs"
+	>
 		<div class="flex items-center space-x-1">
-			{#each tabs as tab, i}
+			{#each tabs as tab, i (tab.label)}
 				<button
 					type="button"
-					onclick={() => (activeIndex = i)}
-					class="relative rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors {activeIndex === i
+					onclick={() => (activeOverride = i)}
+					class="relative rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors {activeIndex ===
+					i
 						? 'bg-neutral-800 text-indigo-300 shadow-inner'
 						: 'text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200'}"
 				>
@@ -49,7 +51,7 @@
 
 	<!-- Code Body -->
 	{#if currentTab}
-		<div class="p-0 [&_pre]:!my-0 [&_pre]:!rounded-none [&_pre]:!border-none">
+		<div class="p-0 [&_pre]:my-0! [&_pre]:rounded-none! [&_pre]:border-none!">
 			<CodeBlock
 				code={currentTab.code.trim()}
 				language={currentTab.language}

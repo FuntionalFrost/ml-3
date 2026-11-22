@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import { getModule, getLesson } from '#lib/data/curriculum.js';
 	import ThemeToggle from './ThemeToggle.svelte';
 	import { Search, Menu, X, BookOpen, FlaskConical } from '@lucide/svelte';
@@ -54,9 +55,9 @@
 		</button>
 
 		<!-- Logo -->
-		<a href="/" class="flex items-center space-x-2.5 group">
+		<a href={resolve('/')} class="group flex items-center space-x-2.5">
 			<div
-				class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/20 transition-transform group-hover:scale-105"
+				class="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-tr from-indigo-600 via-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/20 transition-transform group-hover:scale-105"
 			>
 				<BookOpen class="h-5 w-5" />
 			</div>
@@ -88,8 +89,9 @@
 	<!-- Right Actions -->
 	<div class="flex items-center space-x-2 sm:space-x-3">
 		<a
-			href="/labs"
-			class="hidden items-center space-x-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:inline-flex {path === '/labs'
+			href={resolve('/labs')}
+			class="hidden items-center space-x-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:inline-flex {path ===
+			'/labs'
 				? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-500/60 dark:bg-indigo-950/50 dark:text-indigo-300'
 				: 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-300 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:bg-neutral-800'}"
 		>
@@ -114,7 +116,7 @@
 		<ThemeToggle />
 
 		<a
-			href="https://github.com"
+			href="https://github.com/FuntionalFrost/ml-3"
 			target="_blank"
 			rel="noreferrer"
 			aria-label="GitHub Repository"

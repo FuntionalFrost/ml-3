@@ -1,36 +1,114 @@
 ---
 title: "Support Vector Machines & Kernel Methods"
-description: "Maximum margin hyperplanes, Karush-Kuhn-Tucker (KKT) conditions, dual formulations, and Mercer kernels."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+description: "Maximum margin hyperplanes, soft-margin slack variables, KKT dual formulation, and Mercer kernel tricks (RBF, Polynomial)."
+order: 2
+estimatedMinutes: 45
+difficulty: Advanced
+tags: ["SVM", "Kernels", "Lagrangian Duality", "KKT Conditions", "Mathematical Proof"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const svmHingeCode = `import torch
+import torch.nn as nn
+
+class LinearSVM(nn.Module):
+    """Primal soft-margin Linear SVM trained via Hinge Loss + L2 Margin Penalty."""
+    def __init__(self, in_features: int):
+        super().__init__()
+        self.linear = nn.Linear(in_features, 1)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.linear(x).squeeze(-1)
+
+def soft_margin_svm_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,  # {-1, +1}
+    weights: torch.Tensor,
+    C: float = 1.0
+) -> torch.Tensor:
+    # Hinge loss: max(0, 1 - y_i * (w^T x_i + b))
+    hinge = torch.clamp(1.0 - targets * logits, min=0.0).mean()
+    margin_penalty = 0.5 * torch.sum(weights ** 2)
+    return margin_penalty + C * hinge`;
+
+	const rbfKernelCode = `import numpy as np
+
+def rbf_kernel(X1: np.ndarray, X2: np.ndarray, gamma: float = 0.5) -> np.ndarray:
+    """
+    Computes the Gaussian RBF Gram Matrix K_ij = exp(-gamma * ||x_i - x_j||^2)
+    corresponding to an infinite-dimensional RKHS feature map.
+    """
+    sq_norm1 = np.sum(X1 ** 2, axis=1, keepdims=True)
+    sq_norm2 = np.sum(X2 ** 2, axis=1, keepdims=True).T
+    sq_dists = sq_norm1 + sq_norm2 - 2.0 * (X1 @ X2.T)
+    return np.exp(-gamma * np.maximum(sq_dists, 0.0))`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of support vector machines & kernel methods.
+Derive the <strong>Maximum Margin Hyperplane</strong> from Euclidean geometry, transform the constrained primal optimization into its Lagrangian dual, and understand how the <strong>Kernel Trick</strong> operates in infinite-dimensional Reproducing Kernel Hilbert Spaces (RKHS).
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Maximum Margin Geometry
 
-$$\min_{\mathbf{w}, b, \xi} \frac{1}{2} \|\mathbf{w}\|^2 + C \sum_{i=1}^N \xi_i \quad \text{s.t.} \quad y_i(\mathbf{w}^T \phi(x_i) + b) \ge 1 - \xi_i$$
+Given linearly separable training pairs $\{(\mathbf{x}_i, y_i)\}_{i=1}^N$ with $y_i \in \{-1, +1\}$, any separating hyperplane $\mathbf{w}^T \mathbf{x} + b = 0$ defines a signed Euclidean distance from sample $\mathbf{x}_i$ to the boundary:
 
-## 2. The Maximum Margin Hyperplane & Dual Optimization
+$$\gamma_i = \frac{y_i (\mathbf{w}^T \mathbf{x}_i + b)}{\|\mathbf{w}\|_2}$$
 
-Support Vector Machines maximize geometric margin $\frac{2}{\|\mathbf{w}\|}$ between opposing classes. The dual formulation depends strictly on pairwise inner products $\langle x_i, x_j \rangle$.
+By rescaling $(\mathbf{w}, b)$ so that the closest points (**support vectors**) satisfy $y_i (\mathbf{w}^T \mathbf{x}_i + b) = 1$, the geometric margin becomes $\frac{1}{\|\mathbf{w}\|_2}$. Maximizing the margin is therefore equivalent to solving the convex quadratic program:
+
+$$\min_{\mathbf{w}, b} \frac{1}{2} \|\mathbf{w}\|_2^2 \quad \text{subject to} \quad y_i (\mathbf{w}^T \mathbf{x}_i + b) \ge 1 \quad \forall i \in \{1, \dots, N\}$$
+
+---
+
+## 2. Soft-Margin SVMs & Lagrangian Dual
+
+Real-world datasets are rarely linearly separable. Introducing non-negative **slack variables** $\xi_i \ge 0$ allows controlled margin violations controlled by regularization constant $C > 0$:
+
+$$\min_{\mathbf{w}, b, \boldsymbol{\xi}} \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^N \xi_i \quad \text{s.t.} \quad y_i(\mathbf{w}^T \mathbf{x}_i + b) \ge 1 - \xi_i, \quad \xi_i \ge 0$$
+
+Equivalently, eliminating $\xi_i$ yields the unconstrained **Hinge Loss** objective: $\frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^N \max(0, 1 - y_i(\mathbf{w}^T\mathbf{x}_i + b))$.
+
+<Callout type="proof" title="Primal-to-Dual Lagrangian Derivation & KKT Sparsity" collapsible={true} defaultOpen={true}>
+
+Introducing Lagrange multipliers $\alpha_i \ge 0$ for the margin constraints and $\mu_i \ge 0$ for $\xi_i \ge 0$:
+
+$$\mathcal{L}(\mathbf{w}, b, \boldsymbol{\xi}, \boldsymbol{\alpha}, \boldsymbol{\mu}) = \frac{1}{2}\|\mathbf{w}\|_2^2 + C\sum_{i=1}^N \xi_i - \sum_{i=1}^N \alpha_i \left[ y_i(\mathbf{w}^T \mathbf{x}_i + b) - 1 + \xi_i \right] - \sum_{i=1}^N \mu_i \xi_i$$
+
+Setting primal gradients to zero:
+* $\nabla_{\mathbf{w}} \mathcal{L} = 0 \implies \mathbf{w}^* = \sum_{i=1}^N \alpha_i y_i \mathbf{x}_i$
+* $\frac{\partial \mathcal{L}}{\partial b} = 0 \implies \sum_{i=1}^N \alpha_i y_i = 0$
+* $\frac{\partial \mathcal{L}}{\partial \xi_i} = 0 \implies C - \alpha_i - \mu_i = 0 \implies 0 \le \alpha_i \le C$
+
+Substituting $\mathbf{w}^*$ back yields the **Wolfe Dual Problem**:
+
+$$\max_{\boldsymbol{\alpha}} \sum_{i=1}^N \alpha_i - \frac{1}{2} \sum_{i=1}^N \sum_{j=1}^N \alpha_i \alpha_j y_i y_j \langle \mathbf{x}_i, \mathbf{x}_j \rangle \quad \text{s.t.} \quad 0 \le \alpha_i \le C, \; \sum_{i=1}^N \alpha_i y_i = 0$$
+
+By **KKT Complementary Slackness**, $\alpha_i \left[ y_i(\mathbf{w}^T \mathbf{x}_i + b) - 1 + \xi_i \right] = 0$. Therefore, $\alpha_i = 0$ for every point strictly outside the margin! Only **support vectors** (points on or inside the margin) have $\alpha_i > 0$. $\blacksquare$
+</Callout>
+
+---
 
 ## 3. Mercer's Theorem & The Kernel Trick
 
-By replacing inner products with a Mercer kernel $K(x_i, x_j) = \langle \phi(x_i), \phi(x_j) \rangle$ (e.g. Radial Basis Function), SVMs operate in infinite-dimensional Hilbert spaces without computing explicit coordinates.
+Notice that the dual objective and decision function $f(\mathbf{x}) = \sum_{i=1}^N \alpha_i y_i \langle \mathbf{x}_i, \mathbf{x} \rangle + b$ depend **solely on pairwise inner products**.
 
+If we map inputs into a high-dimensional feature space $\phi(\mathbf{x})$, we never need to compute $\phi(\mathbf{x})$ explicitly—we simply evaluate a symmetric, positive semi-definite **Mercer Kernel** $K(\mathbf{x}_i, \mathbf{x}_j) = \langle \phi(\mathbf{x}_i), \phi(\mathbf{x}_j) \rangle$:
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+* **Polynomial Kernel**: $K(\mathbf{x}, \mathbf{z}) = (\gamma \mathbf{x}^T \mathbf{z} + r)^d$
+* **Gaussian RBF Kernel**: $K(\mathbf{x}, \mathbf{z}) = \exp\left(-\gamma \|\mathbf{x} - \mathbf{z}\|_2^2\right)$ (corresponds to an **infinite-dimensional** Taylor expansion!)
+
+---
+
+## 4. Implementations: Primal Hinge Loss & RBF Kernel
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (Primal Hinge SVM)', language: 'python', code: svmHingeCode, filename: 'linear_svm.py' },
+		{ label: 'NumPy (RBF Gram Matrix)', language: 'python', code: rbfKernelCode, filename: 'rbf_kernel.py' }
+	]}
+/>

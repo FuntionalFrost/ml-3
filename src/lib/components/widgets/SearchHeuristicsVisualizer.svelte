@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteSet, SvelteMap } from 'svelte/reactivity';
 	import Maths from '#lib/components/ui/Maths.svelte';
 	import { Compass, Play, Trash2, RotateCcw } from '@lucide/svelte';
 
@@ -24,7 +25,7 @@
 		if (isPlaying) return;
 		if ((x === startNode.x && y === startNode.y) || (x === goalNode.x && y === goalNode.y)) return;
 		const key = `${x},${y}`;
-		const next = new Set(walls);
+		const next = new SvelteSet(walls);
 		if (next.has(key)) next.delete(key);
 		else next.add(key);
 		walls = next;
@@ -49,12 +50,12 @@
 		isPlaying = true;
 
 		const history: Array<{ explored: Set<string>; frontier: Set<string> }> = [];
-		const cameFrom = new Map<string, string>();
+		const cameFrom = new SvelteMap<string, string>();
 		const openSet = [
 			{ x: startNode.x, y: startNode.y, g: 0, f: heuristic(startNode.x, startNode.y) }
 		];
-		const localExplored = new Set<string>();
-		const localFrontier = new Set<string>([`${startNode.x},${startNode.y}`]);
+		const localExplored = new SvelteSet<string>();
+		const localFrontier = new SvelteSet<string>([`${startNode.x},${startNode.y}`]);
 		let goalFound = false;
 
 		while (openSet.length > 0) {
@@ -154,11 +155,14 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Click grid cells to toggle obstacles, then race uninformed Breadth-First Search against heuristic A* search.
+				Click grid cells to toggle obstacles, then race uninformed Breadth-First Search against
+				heuristic A* search.
 			</p>
 		</div>
 
-		<div class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950">
+		<div
+			class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950"
+		>
 			<button
 				type="button"
 				onclick={() => {
@@ -216,13 +220,25 @@
 		</div>
 
 		<div class="flex items-center space-x-3 text-xs text-neutral-500 dark:text-neutral-400">
-			<span>Explored: <strong class="font-mono text-neutral-900 dark:text-white">{explored.size}</strong></span>
-			<span>Path: <strong class="font-mono text-emerald-600 dark:text-emerald-400">{path.length}</strong></span>
-			<span class="hidden sm:inline"><Maths tex={algorithm === 'astar' ? 'f(n) = g(n) + h(n)' : 'f(n) = g(n)'} /></span>
+			<span>
+				Explored: <strong class="font-mono text-neutral-900 dark:text-white">
+					{explored.size}
+				</strong>
+			</span>
+			<span>
+				Path: <strong class="font-mono text-emerald-600 dark:text-emerald-400">
+					{path.length}
+				</strong>
+			</span>
+			<span class="hidden sm:inline">
+				<Maths tex={algorithm === 'astar' ? 'f(n) = g(n) + h(n)' : 'f(n) = g(n)'} />
+			</span>
 		</div>
 	</div>
 
-	<div class="mt-4 overflow-x-auto rounded-xl border border-neutral-200 bg-neutral-950 p-3 dark:border-neutral-800">
+	<div
+		class="mt-4 overflow-x-auto rounded-xl border border-neutral-200 bg-neutral-950 p-3 dark:border-neutral-800"
+	>
 		<div class="mx-auto grid w-fit gap-1" style="grid-template-columns: repeat({cols}, 22px);">
 			{#each Array.from({ length: rows }, (_, y) => y) as y (y)}
 				{#each Array.from({ length: cols }, (_, x) => x) as x (x)}
@@ -237,7 +253,7 @@
 						type="button"
 						onclick={() => toggleWall(x, y)}
 						aria-label={`Grid cell ${x},${y}`}
-						class="h-[22px] w-[22px] rounded-[3px] transition-colors {isStart
+						class="h-5.5 w-5.5 rounded-[3px] transition-colors {isStart
 							? 'bg-emerald-500'
 							: isGoal
 								? 'bg-rose-500'

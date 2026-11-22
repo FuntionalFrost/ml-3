@@ -1,36 +1,98 @@
 ---
 title: "Manifolds & Projections: PCA, t-SNE, UMAP"
 description: "Spectral SVD decomposition in PCA, KL divergence optimization in t-SNE, and fuzzy simplicial sets in UMAP."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+order: 2
+estimatedMinutes: 45
+difficulty: Advanced
+tags: ["PCA", "t-SNE", "UMAP", "Spectral SVD", "Manifold Learning", "Mathematical Proof"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const pcaSvdCode = `import numpy as np
+
+def pca_via_svd(X: np.ndarray, n_components: int = 2) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Exact Principal Component Analysis via centered Singular Value Decomposition.
+    Avoids forming the O(D^2) covariance matrix explicitly.
+    """
+    # 1. Center data around empirical mean
+    X_centered = X - np.mean(X, axis=0, keepdims=True)
+
+    # 2. Thin SVD: X_centered = U @ diag(S) @ V^T
+    U, S, Vt = np.linalg.svd(X_centered, full_matrices=False)
+
+    # 3. Project onto top-k right singular vectors (principal directions)
+    components = Vt[:n_components]
+    Z = X_centered @ components.T
+
+    # 4. Explained variance ratio from singular values
+    explained_var = (S ** 2) / (X.shape[0] - 1)
+    explained_ratio = explained_var[:n_components] / np.sum(explained_var)
+    return Z, explained_ratio`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of manifolds & projections: pca, t-sne, umap.
+Contrast linear orthogonal variance maximization in <strong>PCA</strong> against non-linear neighborhood-preserving embeddings in <strong>t-SNE</strong> and <strong>UMAP</strong>.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Principal Component Analysis (PCA) & SVD
 
-$$X = U \Sigma V^T, \quad p_{j\mid i} = \frac{\exp(-\|x_i - x_j\|^2 / 2\sigma_i^2)}{\sum_{k \ne i} \exp(-\|x_i - x_k\|^2 / 2\sigma_i^2)}$$
+PCA projects centered observations $\mathbf{X} \in \mathbb{R}^{N \times D}$ onto a $k$-dimensional orthonormal basis $\mathbf{W} \in \mathbb{R}^{D \times k}$ ($\mathbf{W}^T \mathbf{W} = I_k$) that preserves maximum variance (equivalently minimizing $L_2$ reconstruction error).
 
-## 2. Principal Component Analysis via Spectral Decomposition
+<Callout type="proof" title="Spectral Proof of Maximum Variance Direction" collapsible={true} defaultOpen={true}>
 
-PCA projects data onto orthogonal eigenvectors of the covariance matrix $\Sigma = \frac{1}{N} X^T X$ that maximize preserved empirical variance.
+Let $\mathbf{\Sigma} = \frac{1}{N}\mathbf{X}^T \mathbf{X}$ be the sample covariance matrix. For a single unit direction $\mathbf{w}_1$ ($\|\mathbf{w}_1\|_2 = 1$), the projected variance is $\mathbf{w}_1^T \mathbf{\Sigma} \mathbf{w}_1$.
 
-## 3. Non-Linear Manifold Learning: t-SNE vs. UMAP
+Forming the Lagrangian with constraint $\mathbf{w}_1^T \mathbf{w}_1 = 1$:
 
-t-SNE minimizes the Kullback-Leibler divergence between high-dimensional Gaussian and low-dimensional Student-t probabilities. UMAP leverages Riemannian geometry and fuzzy simplicial sets for preserved global structure.
+$$\mathcal{L}(\mathbf{w}_1, \lambda_1) = \mathbf{w}_1^T \mathbf{\Sigma} \mathbf{w}_1 - \lambda_1 (\mathbf{w}_1^T \mathbf{w}_1 - 1)$$
 
+Setting $\nabla_{\mathbf{w}_1} \mathcal{L} = 0$ yields the eigenvalue equation:
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+$$\mathbf{\Sigma} \mathbf{w}_1 = \lambda_1 \mathbf{w}_1 \implies \mathbf{w}_1^T \mathbf{\Sigma} \mathbf{w}_1 = \lambda_1$$
+
+Thus, the maximum variance direction is the **principal eigenvector** of $\mathbf{\Sigma}$ corresponding to its largest eigenvalue $\lambda_1$. Via thin Singular Value Decomposition $\mathbf{X} = \mathbf{U}\mathbf{S}\mathbf{V}^T$, the eigenvectors of $\mathbf{\Sigma}$ are directly the right singular vectors $\mathbf{V}$, with $\lambda_i = \frac{s_i^2}{N}$. $\blacksquare$
 </Callout>
+
+---
+
+## 2. t-SNE: Student-t Neighborhood Matching
+
+Linear projections cannot unroll curved manifolds (e.g., the Swiss Roll). **t-SNE** preserves local pairwise similarities by matching probability distributions in high-dimensional space ($p_{j|i}$) and low-dimensional embedding space ($q_{ij}$).
+
+1. **High-Dimensional Gaussian Affinities** (calibrated via target **Perplexity**):
+   $$p_{j|i} = \frac{\exp(-\|\mathbf{x}_i - \mathbf{x}_j\|^2 / 2\sigma_i^2)}{\sum_{k \neq i} \exp(-\|\mathbf{x}_i - \mathbf{x}_k\|^2 / 2\sigma_i^2)}, \qquad p_{ij} = \frac{p_{j|i} + p_{i|j}}{2N}$$
+
+2. **Low-Dimensional Heavy-Tailed Student-t ($df = 1$) Affinities**:
+   $$q_{ij} = \frac{(1 + \|\mathbf{y}_i - \mathbf{y}_j\|^2)^{-1}}{\sum_{k \neq l} (1 + \|\mathbf{y}_k - \mathbf{y}_l\|^2)^{-1}}$$
+
+Using heavy tails in 2D/3D resolves the **Crowding Problem**: moderately distant neighbors in high-$D$ can sit much farther apart in 2D without distorting local clusters. t-SNE minimizes $\mathbb{D}_{\text{KL}}(P \parallel Q) = \sum_{i \neq j} p_{ij} \log \frac{p_{ij}}{q_{ij}}$ via gradient descent.
+
+<Callout type="pitfall" title="Interpreting t-SNE Plots">
+Because $\mathbb{D}_{\text{KL}}(P \parallel Q)$ heavily penalizes placing nearby points far apart ($p_{ij}$ large, $q_{ij}$ small) but barely penalizes collapsing distant clusters, <strong>cluster sizes and inter-cluster distances in t-SNE are not globally meaningful</strong>.
+</Callout>
+
+---
+
+## 3. UMAP: Fuzzy Simplicial Sets
+
+**UMAP** models high-dimensional data as a weighted $k$-nearest-neighbor fuzzy topological graph and optimizes a low-dimensional layout using **Binary Cross-Entropy** rather than KL divergence:
+
+$$\mathcal{L}_{\text{UMAP}} = \sum_{e} \left[ w_h(e) \log \frac{w_h(e)}{w_l(e)} + (1 - w_h(e)) \log \frac{1 - w_h(e)}{1 - w_l(e)} \right]$$
+
+Because the second term explicitly repels disconnected nodes via negative sampling (instead of computing an $\mathcal{O}(N^2)$ partition function), UMAP scales faster than exact t-SNE and preserves more global manifold topology.
+
+---
+
+## 4. NumPy SVD PCA Implementation
+
+<CodeTabs
+	tabs={[
+		{ label: 'NumPy (PCA via Thin SVD)', language: 'python', code: pcaSvdCode, filename: 'pca_svd.py' }
+	]}
+/>

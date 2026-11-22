@@ -10,7 +10,7 @@ export const siteConfig = defineSiteConfig({
 	project: {
 		type: 'open-source',
 		license: 'MIT',
-		repositoryUrl: 'https://github.com/ml-frontier/ml-frontier',
+		repositoryUrl: 'https://github.com/FuntionalFrost/ml-3',
 		isAccessibleForFree: true,
 		badge: 'MIT Open Source'
 	},
@@ -26,6 +26,7 @@ export const siteConfig = defineSiteConfig({
 	},
 	seo: {
 		titleTemplate: '%s · ML Frontier',
+		defaultOgImage: '/og-image.svg',
 		twitterCard: 'summary_large_image',
 		keywords: [
 			'Machine Learning',

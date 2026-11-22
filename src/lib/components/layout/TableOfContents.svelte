@@ -57,7 +57,7 @@
 		</div>
 
 		<nav class="space-y-1 text-xs">
-			{#each headings as h}
+			{#each headings as h (h.id)}
 				<a
 					href="#{h.id}"
 					onclick={(e) => scrollToHeading(e, h.id)}

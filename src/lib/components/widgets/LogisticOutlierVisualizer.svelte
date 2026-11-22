@@ -4,6 +4,7 @@
 
 	let modelType = $state<'linear' | 'logistic'>('logistic');
 	let outlierX = $state<number>(75);
+	const sigmoidTex = 'P(y=1|x) = \\frac{1}{1 + e^{-(\\theta_0 + \\theta_1 x)}}';
 
 	const basePoints = [
 		{ x: 10, y: 0, cls: 0 },
@@ -121,14 +122,14 @@
 			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-center text-white dark:border-neutral-800">
 				{#if modelType === 'logistic'}
 					<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">Sigmoid Hypothesis</div>
-					<Maths tex={'P(y=1|x) = \\frac{1}{1 + e^{-(\\theta_0 + \\theta_1 x)}}'} display={true} />
+					<Maths tex={sigmoidTex} display={true} />
 					<p class="text-xs text-neutral-300">
 						Bernoulli log-loss saturates for confident points, keeping the boundary anchored at
 						<strong class="font-mono text-emerald-400">x = {activeBoundary.toFixed(1)}</strong>.
 					</p>
 				{:else}
 					<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">Linear Hypothesis</div>
-					<Maths tex={'h_\\theta(x) = \\theta_0 + \\theta_1 x'} display={true} />
+					<Maths tex="h_\theta(x) = \theta_0 + \theta_1 x" display={true} />
 					<p class="text-xs text-neutral-300">
 						Minimizing MSE penalizes distance from 1.0, dragging the 0.5 threshold to
 						<strong class="font-mono text-rose-400">x = {activeBoundary.toFixed(1)}</strong>!

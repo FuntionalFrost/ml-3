@@ -104,7 +104,7 @@
 				{#if modelType === 'parametric'}
 					<div class="mb-1 text-[11px] font-bold text-indigo-400 uppercase">Fixed Capacity (2 Parameters)</div>
 					<p>
-						Assumes a global linear form <Maths tex={'\\theta_0 + \\theta_1 x'} />. Adding more data barely alters its shape—high bias, low variance.
+						Assumes a global linear form <Maths tex="\theta_0 + \theta_1 x" />. Adding more data barely alters its shape—high bias, low variance.
 					</p>
 				{:else}
 					<div class="mb-1 text-[11px] font-bold text-emerald-400 uppercase">Dynamic Capacity (O(N) Memory)</div>

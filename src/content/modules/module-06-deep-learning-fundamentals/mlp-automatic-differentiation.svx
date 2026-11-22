@@ -1,36 +1,125 @@
 ---
 title: "MLPs & Reverse-Mode Autodiff"
-description: "Computational graphs, topological sorting, Vector-Jacobian Products (VJPs), and backprop derivation."
+description: "Computational graphs, topological sorting, Vector-Jacobian Products (VJPs), and a from-scratch micro-autograd engine."
 order: 1
-estimatedMinutes: 30
+estimatedMinutes: 45
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["MLP", "Autodiff", "Backpropagation", "VJPs", "Computational Graphs"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const microAutogradCode = `class Value:
+    """Minimal scalar Reverse-Mode Automatic Differentiation engine."""
+    def __init__(self, data: float, _children=(), _op: str = ''):
+        self.data = float(data)
+        self.grad = 0.0
+        self._backward = lambda: None
+        self._prev = set(_children)
+        self._op = _op
+
+    def __add__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        out = Value(self.data + other.data, (self, other), '+')
+
+        def _backward():
+            self.grad += 1.0 * out.grad
+            other.grad += 1.0 * out.grad
+        out._backward = _backward
+        return out
+
+    def __mul__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        out = Value(self.data * other.data, (self, other), '*')
+
+        def _backward():
+            self.grad += other.data * out.grad
+            other.grad += self.data * out.grad
+        out._backward = _backward
+        return out
+
+    def backward(self):
+        topo, visited = [], set()
+        def build_topo(v):
+            if v not in visited:
+                visited.add(v)
+                for child in v._prev:
+                    build_topo(child)
+                topo.append(v)
+        build_topo(self)
+
+        self.grad = 1.0
+        for node in reversed(topo):
+            node._backward()`;
+
+	const pytorchVjpCode = `import torch
+
+x = torch.tensor([2.0, -3.0], requires_grad=True)
+W = torch.tensor([[1.0, 4.0], [-2.0, 0.5]], requires_grad=True)
+
+# Forward pass constructs dynamic Directed Acyclic Graph (DAG)
+h = torch.tanh(W @ x)
+loss = (h ** 2).sum()
+
+# Reverse-mode AD propagates Vector-Jacobian Products in O(1) backward pass
+loss.backward()
+print("dL/dx:", x.grad)
+print("dL/dW:", W.grad)`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of mlps & reverse-mode autodiff.
+Understand why modern deep learning relies on <strong>Reverse-Mode Automatic Differentiation</strong> rather than symbolic or numerical differentiation, how Vector-Jacobian Products (VJPs) compute exact gradients in a single backward sweep, and how to build an autograd engine from scratch.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Multi-Layer Perceptrons & Universal Approximation
 
-$$\frac{\partial \mathcal{L}}{\partial x_i} = \sum_{j \in \text{children}(i)} \frac{\partial \mathcal{L}}{\partial x_j} \frac{\partial x_j}{\partial x_i}$$
+A **Multi-Layer Perceptron (MLP)** composes affine transformations with element-wise non-linear activations $\sigma(\cdot)$ (ReLU, GELU, SiLU):
 
-## 2. Computational DAGs and Reverse-Mode Differentiation
+$$\mathbf{h}^{(l)} = \sigma\left( \mathbf{W}^{(l)} \mathbf{h}^{(l-1)} + \mathbf{b}^{(l)} \right), \qquad l = 1, \dots, L$$
 
-Reverse-mode automatic differentiation computes the gradient of a scalar loss with respect to millions of parameters in a single backward pass via Vector-Jacobian Products.
+Without non-linear activations, any composition of linear layers collapses to a single matrix product $\mathbf{W}_{\text{eff}} \mathbf{x}$. By Cybenko's **Universal Approximation Theorem**, a single hidden layer with a non-polynomial activation can approximate any continuous function on a compact subset of $\mathbb{R}^d$ arbitrarily well—though **depth** achieves exponential parameter efficiency over shallow width for compositional functions.
 
-## 3. Vanishing and Exploding Gradients
+---
 
-Repeated matrix multiplications cause gradient norms to decay or diverge exponentially. He/Glorot initialization and residual skip connections stabilize variance across deep compositions.
+## 2. Forward-Mode vs. Reverse-Mode Autodiff
 
+For a neural network $f : \mathbb{R}^P \to \mathbb{R}^1$ mapping $P$ parameters (often billions!) to a single scalar loss $\mathcal{L}$:
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+* **Numerical Finite Differences**: $\frac{\mathcal{L}(\theta + \epsilon e_i) - \mathcal{L}(\theta)}{\epsilon}$ requires $\mathcal{O}(P)$ forward passes and suffers from floating-point truncation error.
+* **Forward-Mode AD (JVP)**: Propagates tangent vectors from inputs to outputs; computes one column of the Jacobian per pass ($\mathcal{O}(P)$ passes for $P$ parameters).
+* **Reverse-Mode AD (VJP / Backpropagation)**: Propagates adjoint sensitivities $\bar{\mathbf{v}} = \frac{\partial \mathcal{L}}{\partial \mathbf{v}}$ backward from the scalar loss $\mathcal{L}$ to all $P$ parameters in **a single backward pass** ($\mathcal{O}(1)$ passes relative to $P$!).
+
+<Callout type="proof" title="Vector-Jacobian Products (VJP) & Topological Backpropagation" collapsible={true} defaultOpen={true}>
+
+Suppose intermediate tensor $\mathbf{z} = g(\mathbf{x}) \in \mathbb{R}^m$ depends on $\mathbf{x} \in \mathbb{R}^n$, and scalar loss $\mathcal{L}$ depends on $\mathbf{z}$. Given upstream adjoint $\bar{\mathbf{z}} = \frac{\partial \mathcal{L}}{\partial \mathbf{z}} \in \mathbb{R}^m$, the multivariate chain rule gives:
+
+$$\bar{\mathbf{x}}_j = \frac{\partial \mathcal{L}}{\partial x_j} = \sum_{i=1}^m \frac{\partial \mathcal{L}}{\partial z_i} \frac{\partial z_i}{\partial x_j} \implies \bar{\mathbf{x}}^T = \bar{\mathbf{z}}^T \mathbf{J}_g(\mathbf{x})$$
+
+Crucially, autograd engines **never materialize the full Jacobian matrix** $\mathbf{J}_g \in \mathbb{R}^{m \times n}$. Instead, each operator implements a custom **VJP closure** directly returning $\bar{\mathbf{z}}^T \mathbf{J}_g$:
+* For matrix multiplication $\mathbf{Z} = \mathbf{W}\mathbf{X}$: $\bar{\mathbf{W}} = \bar{\mathbf{Z}} \mathbf{X}^T$ and $\bar{\mathbf{X}} = \mathbf{W}^T \bar{\mathbf{Z}}$.
+
+Executing VJP closures in **reverse topological order** over the Directed Acyclic Graph (DAG) computes exact gradients for every parameter in one sweep. $\blacksquare$
 </Callout>
+
+---
+
+## 3. Vanishing Gradients & Modern Stabilization
+
+Repeatedly multiplying Jacobians across $L$ layers causes gradients to shrink or explode exponentially ($\prod_{l=1}^L \|\mathbf{J}_l\|$). Modern architectures stabilize gradient flow via:
+1. **Residual Skip Connections** (He et al.): $\mathbf{h}^{(l)} = \mathbf{h}^{(l-1)} + F(\mathbf{h}^{(l-1)})$ creates an unimpeded identity highway ($\frac{\partial \mathbf{h}^{(l)}}{\partial \mathbf{h}^{(l-1)}} = I + \frac{\partial F}{\partial \mathbf{h}^{(l-1)}}$).
+2. **Normalization Layers** (`LayerNorm` / `RMSNorm`): Re-center and rescale activations at every block so Jacobian singular values remain near $1$.
+
+---
+
+## 4. Implementations: From-Scratch Autograd & PyTorch
+
+<CodeTabs
+	tabs={[
+		{ label: 'Python (Micro-Autograd Engine)', language: 'python', code: microAutogradCode, filename: 'micro_autograd.py' },
+		{ label: 'PyTorch (Dynamic DAG VJP)', language: 'python', code: pytorchVjpCode, filename: 'pytorch_vjp.py' }
+	]}
+/>
