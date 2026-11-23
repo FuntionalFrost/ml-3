@@ -58,15 +58,19 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Compare fixed-parameter bias against adaptive local neighbor averaging as sample size N grows.
+				Compare fixed-parameter bias against adaptive local neighbor averaging as sample size N
+				grows.
 			</p>
 		</div>
 
-		<div class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950">
+		<div
+			class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950"
+		>
 			<button
 				type="button"
 				onclick={() => (modelType = 'parametric')}
-				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType === 'parametric'
+				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType ===
+				'parametric'
 					? 'bg-indigo-600 text-white shadow-xs'
 					: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'}"
 			>
@@ -75,7 +79,8 @@
 			<button
 				type="button"
 				onclick={() => (modelType = 'non-parametric')}
-				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType === 'non-parametric'
+				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType ===
+				'non-parametric'
 					? 'bg-emerald-600 text-white shadow-xs'
 					: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'}"
 			>
@@ -86,8 +91,12 @@
 
 	<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
 		<div class="space-y-4">
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Training Samples (N)</span>
 					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{dataSize}</span>
 				</div>
@@ -100,22 +109,32 @@
 				/>
 			</div>
 
-			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-xs leading-relaxed text-neutral-300 dark:border-neutral-800">
+			<div
+				class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-xs leading-relaxed text-neutral-300 dark:border-neutral-800"
+			>
 				{#if modelType === 'parametric'}
-					<div class="mb-1 text-[11px] font-bold text-indigo-400 uppercase">Fixed Capacity (2 Parameters)</div>
+					<div class="mb-1 text-[11px] font-bold text-indigo-400 uppercase">
+						Fixed Capacity (2 Parameters)
+					</div>
 					<p>
-						Assumes a global linear form <Maths tex="\theta_0 + \theta_1 x" />. Adding more data barely alters its shape—high bias, low variance.
+						Assumes a global linear form <Maths tex="\theta_0 + \theta_1 x" />. Adding more data
+						barely alters its shape—high bias, low variance.
 					</p>
 				{:else}
-					<div class="mb-1 text-[11px] font-bold text-emerald-400 uppercase">Dynamic Capacity (O(N) Memory)</div>
+					<div class="mb-1 text-[11px] font-bold text-emerald-400 uppercase">
+						Dynamic Capacity (O(N) Memory)
+					</div>
 					<p>
-						Retains all <strong class="font-mono text-white">{dataSize}</strong> points and averages the <Maths tex="K=3" /> nearest neighbors locally—adapts freely to non-linear waves.
+						Retains all <strong class="font-mono text-white">{dataSize}</strong> points and averages
+						the <Maths tex="K=3" /> nearest neighbors locally—adapts freely to non-linear waves.
 					</p>
 				{/if}
 			</div>
 		</div>
 
-		<div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800">
+		<div
+			class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800"
+		>
 			<svg viewBox="0 0 100 100" class="h-60 w-full select-none" preserveAspectRatio="none">
 				<defs>
 					<pattern id="knn-grid" width="10" height="10" patternUnits="userSpaceOnUse">
@@ -135,7 +154,10 @@
 					/>
 				{:else}
 					<path
-						d={knnPath.replace(/([ML]) ([\d.]+),([\d.]+)/g, (_, cmd, x, y) => `${cmd} ${x},${100 - Number(y)}`)}
+						d={knnPath.replace(
+							/([ML]) ([\d.]+),([\d.]+)/g,
+							(_, cmd, x, y) => `${cmd} ${x},${100 - Number(y)}`
+						)}
 						fill="none"
 						stroke="#10b981"
 						stroke-width="1.8"
@@ -143,7 +165,14 @@
 				{/if}
 
 				{#each dataPoints as pt, i (i)}
-					<circle cx={pt.x} cy={100 - pt.y} r="1.8" fill="#f43f5e" stroke="#ffffff" stroke-width="0.4" />
+					<circle
+						cx={pt.x}
+						cy={100 - pt.y}
+						r="1.8"
+						fill="#f43f5e"
+						stroke="#ffffff"
+						stroke-width="0.4"
+					/>
 				{/each}
 			</svg>
 		</div>

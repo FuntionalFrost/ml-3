@@ -45,7 +45,9 @@
 			</p>
 		</div>
 
-		<div class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950">
+		<div
+			class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950"
+		>
 			<button
 				type="button"
 				onclick={() => (mode = 'supervised')}
@@ -58,7 +60,8 @@
 			<button
 				type="button"
 				onclick={() => (mode = 'unsupervised')}
-				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {mode === 'unsupervised'
+				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {mode ===
+				'unsupervised'
 					? 'bg-indigo-600 text-white shadow-xs'
 					: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'}"
 			>
@@ -68,7 +71,9 @@
 	</div>
 
 	<div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-		<div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 dark:border-neutral-800">
+		<div
+			class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 dark:border-neutral-800"
+		>
 			<svg viewBox="0 0 100 100" class="mx-auto h-64 w-full max-w-[280px] select-none">
 				<defs>
 					<pattern id="paradigm-grid" width="10" height="10" patternUnits="userSpaceOnUse">
@@ -129,22 +134,32 @@
 			</svg>
 		</div>
 
-		<div class="flex flex-col justify-center rounded-xl border border-neutral-100 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-950/60">
+		<div
+			class="flex flex-col justify-center rounded-xl border border-neutral-100 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-950/60"
+		>
 			{#if mode === 'supervised'}
-				<span class="mb-2 inline-flex w-fit rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+				<span
+					class="mb-2 inline-flex w-fit rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
+				>
 					Classification (Labeled Data)
 				</span>
 				<p class="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
 					Every sample arrives with an explicit ground-truth label $y_i$ (red vs. blue). The learner
-					optimizes parameters $\theta$ to partition the feature space with a <strong>decision boundary</strong>
+					optimizes parameters $\theta$ to partition the feature space with a <strong>
+						decision boundary
+					</strong>
 					minimizing empirical classification loss.
 				</p>
 			{:else}
-				<span class="mb-2 inline-flex w-fit rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+				<span
+					class="mb-2 inline-flex w-fit rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"
+				>
 					Clustering (Unlabeled Data)
 				</span>
 				<p class="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
-					Only raw feature vectors $x_i$ are observed (neutral slate). Algorithms like <strong>K-Means</strong>
+					Only raw feature vectors $x_i$ are observed (neutral slate). Algorithms like <strong>
+						K-Means
+					</strong>
 					discover intrinsic structure by iteratively assigning samples to nearest centroids (amber) and
 					minimizing intra-cluster variance.
 				</p>

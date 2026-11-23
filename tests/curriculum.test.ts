@@ -21,11 +21,7 @@ describe('Curriculum Data Integrity', () => {
 
 	it('has a matching .svx file on disk for every registered lesson', () => {
 		for (const lesson of getAllLessons()) {
-			const filePath = path.resolve(
-				'src/content/modules',
-				lesson.moduleSlug,
-				`${lesson.slug}.svx`
-			);
+			const filePath = path.resolve('src/content/modules', lesson.moduleSlug, `${lesson.slug}.svx`);
 			expect(fs.existsSync(filePath), `Missing .svx file: ${filePath}`).toBe(true);
 		}
 	});

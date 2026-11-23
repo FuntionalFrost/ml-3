@@ -42,30 +42,38 @@
 		<div class="min-w-0 flex-1">
 			<!-- Lesson Header Meta -->
 			<div class="mb-8 border-b border-neutral-200 pb-8 dark:border-neutral-800">
-				<div class="flex flex-wrap items-center gap-2 mb-3">
-					<span class="inline-flex items-center space-x-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-900/50">
+				<div class="mb-3 flex flex-wrap items-center gap-2">
+					<span
+						class="inline-flex items-center space-x-1.5 rounded-full border border-indigo-200/50 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/60 dark:text-indigo-300"
+					>
 						<Layers class="h-3.5 w-3.5" />
 						<span>Module {data.module.number}: {data.module.title}</span>
 					</span>
 
-					<span class="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">
+					<span
+						class="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
+					>
 						{data.lesson.difficulty}
 					</span>
 
 					{#if data.lesson.isFlagship}
-						<span class="inline-flex items-center space-x-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/50 dark:border-amber-900/50">
+						<span
+							class="inline-flex items-center space-x-1 rounded-full border border-amber-200/50 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/60 dark:text-amber-300"
+						>
 							<Sparkles class="h-3.5 w-3.5" />
 							<span>Flagship In-Depth Lesson</span>
 						</span>
 					{/if}
 
-					<span class="inline-flex items-center space-x-1 text-xs text-neutral-500 ml-auto">
+					<span class="ml-auto inline-flex items-center space-x-1 text-xs text-neutral-500">
 						<Clock class="h-3.5 w-3.5" />
 						<span>{data.lesson.estimatedMinutes} min read</span>
 					</span>
 				</div>
 
-				<h1 class="text-3xl font-extrabold tracking-tight text-neutral-900 sm:text-4xl dark:text-white">
+				<h1
+					class="text-3xl font-extrabold tracking-tight text-neutral-900 sm:text-4xl dark:text-white"
+				>
 					{data.lesson.title}
 				</h1>
 
@@ -76,7 +84,9 @@
 				<!-- Tag Badges -->
 				<div class="mt-4 flex flex-wrap gap-1.5">
 					{#each data.lesson.tags as tag (tag)}
-						<span class="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+						<span
+							class="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
+						>
 							#{tag}
 						</span>
 					{/each}
@@ -84,7 +94,9 @@
 			</div>
 
 			<!-- Render MDSveX Content -->
-			<article class="prose prose-neutral max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-headings:tracking-tight prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl">
+			<article
+				class="prose max-w-none prose-neutral dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-headings:tracking-tight prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl"
+			>
 				{#if data.component}
 					{@const Content = data.component}
 					<Content />
@@ -96,8 +108,10 @@
 		</div>
 
 		<!-- Right-Hand Desktop Table of Contents -->
-		<div class="hidden xl:block w-64 shrink-0">
-			<div class="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pl-4 border-l border-neutral-200/80 dark:border-neutral-800/80">
+		<div class="hidden w-64 shrink-0 xl:block">
+			<div
+				class="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto border-l border-neutral-200/80 pl-4 dark:border-neutral-800/80"
+			>
 				<TableOfContents {headings} />
 			</div>
 		</div>

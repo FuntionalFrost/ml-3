@@ -1,36 +1,100 @@
 ---
 title: "Loss Surfaces & Modern Optimizers"
 description: "SGD with momentum, RMSprop, AdamW (decoupled weight decay), and cosine warmup scheduling."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+order: 2
+estimatedMinutes: 45
+difficulty: Advanced
+tags: ["AdamW", "SGD Momentum", "RMSprop", "Loss Landscapes", "Weight Decay"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import { CodeDiff } from 'yaxa-svelte';
+
+	const adamCode = `# Coupled L2 regularization in standard Adam (broken!)
+# Adding weight decay to the gradient scales it by adaptive 1/sqrt(v_t):
+grad = grad + weight_decay * param
+m_t = beta1 * m_t + (1 - beta1) * grad
+v_t = beta2 * v_t + (1 - beta2) * (grad ** 2)
+param = param - lr * m_hat / (torch.sqrt(v_hat) + eps)`;
+
+	const adamWCode = `# Decoupled Weight Decay in AdamW (Loshchilov & Hutter, 2019)
+# Adaptive moments track ONLY the pure loss gradient:
+m_t = beta1 * m_t + (1 - beta1) * grad
+v_t = beta2 * v_t + (1 - beta2) * (grad ** 2)
+param = param - lr * m_hat / (torch.sqrt(v_hat) + eps)
+# Weight decay is applied directly to parameters independently of v_t!
+param = param - lr * weight_decay * param`;
+
+	const schedulerCode = `import math
+import torch
+
+def cosine_warmup_lr(step: int, warmup_steps: int, total_steps: int, max_lr: float, min_lr: float) -> float:
+    if step < warmup_steps:
+        return max_lr * (step + 1) / warmup_steps
+    progress = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+    return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of loss surfaces & modern optimizers.
+Analyze the geometry of high-dimensional non-convex loss landscapes, derive adaptive moment estimators from <strong>SGD + Momentum</strong> to <strong>AdamW</strong>, and understand why decoupling weight decay is essential for training Transformers.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. High-Dimensional Loss Landscapes & Ill-Conditioning
 
-$$m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t, \quad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2, \quad \theta_t = \theta_{t-1} - \alpha \left( \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} + \lambda \theta_{t-1} \right)$$
+In deep networks with millions of parameters, local minima are rarely the primary obstacle—most critical points with high loss are **saddle points** (where the Hessian $\mathbf{H} = \nabla^2 \mathcal{L}(\theta)$ has both positive and negative eigenvalues).
 
-## 2. Non-Convex Optimization Dynamics
+The real bottleneck is **pathological curvature (ill-conditioning)**: when the Hessian condition number $\kappa = \frac{\lambda_{\max}}{\lambda_{\min}} \gg 1$, gradients point almost orthogonally to the ravine floor, causing vanilla SGD to oscillate wildly across steep walls while crawling along flat directions.
 
-Deep loss surfaces are riddled with saddle points and high-curvature ravines. Momentum accumulates past directional velocity to escape flat plateaus.
+---
 
-## 3. Decoupled Weight Decay in AdamW
+## 2. From Momentum to Adaptive Moments (Adam)
 
-Loshchilov & Hutter (2017) demonstrated that standard L2 regularization in Adam alters the effective decay rate inversely proportional to gradient variance. AdamW restores true weight decay.
+1. **SGD with Heavy-Ball Momentum**: Accumulates an exponentially weighted moving average of past gradients to damp oscillations in high-curvature directions and accelerate along consistent flat valleys:
+   $$\mathbf{v}_t = \mu \mathbf{v}_{t-1} + \mathbf{g}_t, \qquad \theta_t = \theta_{t-1} - \eta \mathbf{v}_t$$
 
+2. **RMSprop**: Normalizes step sizes per coordinate by dividing by the root-mean-square of recent squared gradients $\mathbf{s}_t = \beta_2 \mathbf{s}_{t-1} + (1 - \beta_2)\mathbf{g}_t^2$.
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+3. **Adam (Adaptive Moment Estimation)**: Combines first-moment momentum ($\mathbf{m}_t$) and second-moment adaptive scaling ($\mathbf{v}_t$) with **bias correction** for zero-initialization at early steps:
+
+$$\hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1 - \beta_1^t}, \qquad \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1 - \beta_2^t}, \qquad \theta_t = \theta_{t-1} - \eta \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon}$$
+
+---
+
+## 3. Why AdamW Decouples Weight Decay
+
+In vanilla SGD, adding $\frac{\lambda}{2}\|\theta\|_2^2$ to the loss is identical to multiplying weights by $(1 - \eta \lambda)$ at every step. **In Adam, this equivalence breaks completely!**
+
+<Callout type="proof" title="The Coupled L2 Bug in Standard Adam" collapsible={true} defaultOpen={true}>
+
+If L2 penalty $\lambda \theta$ is added directly to $\mathbf{g}_t$, it enters the second-moment accumulator $\mathbf{v}_t \approx \mathbb{E}[(\mathbf{g}_t + \lambda \theta)^2]$. Dividing by $\sqrt{\hat{\mathbf{v}}_t}$ means parameters with large historical gradients receive **much weaker effective weight decay** than parameters with small gradients!
+
+**AdamW** (Loshchilov & Hutter, 2019) decouples weight decay from the adaptive gradient step:
+
+$$\theta_t = \theta_{t-1} - \eta \left( \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon} + \lambda \theta_{t-1} \right)$$
+
+Every parameter now decays at a uniform rate $\eta \lambda$ regardless of gradient scale, dramatically improving generalization in Transformers. $\blacksquare$
 </Callout>
+
+<CodeDiff
+	original={adamCode}
+	modified={adamWCode}
+	language="python"
+	filename="adam_vs_adamw.py"
+	viewMode="split"
+/>
+
+---
+
+## 4. Linear Warmup & Cosine Annealing
+
+At initialization, $\hat{\mathbf{v}}_t$ estimates have high variance and Transformer attention layers can suffer gradient spikes. A **linear warmup** ramps $\eta$ from $0 \to \eta_{\max}$ over the first $1\text{–}5\%$ of steps, followed by a smooth **cosine decay** down to $\eta_{\min} \approx 0.1 \eta_{\max}$ to settle into wide, flat minima.
+
+<CodeTabs
+	tabs={[
+		{ label: 'Python (Cosine Warmup Schedule)', language: 'python', code: schedulerCode, filename: 'cosine_warmup.py' }
+	]}
+/>

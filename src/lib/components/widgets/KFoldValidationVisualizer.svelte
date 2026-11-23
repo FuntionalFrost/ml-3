@@ -90,8 +90,12 @@
 
 	<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
 		<div class="space-y-4">
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Number of Folds (K)</span>
 					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{kValue}</span>
 				</div>
@@ -105,7 +109,9 @@
 				/>
 			</div>
 
-			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-center text-white dark:border-neutral-800">
+			<div
+				class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-center text-white dark:border-neutral-800"
+			>
 				<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
 					CV Error Estimate
 				</div>
@@ -117,9 +123,13 @@
 			</div>
 		</div>
 
-		<div class="flex flex-col justify-between rounded-xl border border-neutral-100 bg-neutral-50 p-4 lg:col-span-2 dark:border-neutral-800 dark:bg-neutral-950/60">
+		<div
+			class="flex flex-col justify-between rounded-xl border border-neutral-100 bg-neutral-50 p-4 lg:col-span-2 dark:border-neutral-800 dark:bg-neutral-950/60"
+		>
 			<div>
-				<div class="mb-3 flex items-center justify-between text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+				<div
+					class="mb-3 flex items-center justify-between text-xs font-semibold text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Iteration {currentFold + 1} of {kValue}</span>
 					<div class="flex items-center space-x-4 text-[11px] font-normal">
 						<span class="flex items-center space-x-1.5">
@@ -146,7 +156,9 @@
 								{isTest ? 'Val' : 'Train'}
 							</span>
 							{#if isTest}
-								<span class="mt-2 rounded bg-neutral-950/70 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+								<span
+									class="mt-2 rounded bg-neutral-950/70 px-1.5 py-0.5 font-mono text-[10px] font-bold"
+								>
 									{foldErrors[fold].toFixed(1)}
 								</span>
 							{/if}
@@ -155,9 +167,15 @@
 				</div>
 			</div>
 
-			<p class="mt-4 rounded-lg border border-neutral-200 bg-white p-3 text-xs leading-relaxed text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">
-				In iteration <strong>{currentFold + 1}</strong>, all normalization statistics and model weights are fitted strictly on the green training folds, then evaluated on held-out Fold {currentFold + 1} (validation error:
-				<strong class="font-mono text-amber-600 dark:text-amber-400">{foldErrors[currentFold].toFixed(2)}</strong>).
+			<p
+				class="mt-4 rounded-lg border border-neutral-200 bg-white p-3 text-xs leading-relaxed text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
+			>
+				In iteration <strong>{currentFold + 1}</strong>, all normalization statistics and model
+				weights are fitted strictly on the green training folds, then evaluated on held-out Fold {currentFold +
+					1} (validation error:
+				<strong class="font-mono text-amber-600 dark:text-amber-400">
+					{foldErrors[currentFold].toFixed(2)}
+				</strong>).
 			</p>
 		</div>
 	</div>

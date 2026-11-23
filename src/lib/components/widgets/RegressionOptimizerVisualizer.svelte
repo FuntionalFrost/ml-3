@@ -83,7 +83,8 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Compare instant analytical minimization against iterative gradient steps across varying learning rates.
+				Compare instant analytical minimization against iterative gradient steps across varying
+				learning rates.
 			</p>
 		</div>
 
@@ -94,10 +95,16 @@
 
 	<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
 		<div class="space-y-3">
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Learning Rate (α)</span>
-					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{learningRate.toFixed(2)}</span>
+					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+						{learningRate.toFixed(2)}
+					</span>
 				</div>
 				<input
 					type="range"
@@ -136,16 +143,24 @@
 				</button>
 			</div>
 
-			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-3.5 text-center text-white dark:border-neutral-800">
+			<div
+				class="rounded-xl border border-neutral-200 bg-neutral-950 p-3.5 text-center text-white dark:border-neutral-800"
+			>
 				<Maths tex={'w_{t+1} = w_t - \\alpha \\nabla J(w_t)'} display={true} />
 				<div class="mt-2 flex justify-around text-xs text-neutral-300">
 					<span>w = <strong class="font-mono text-indigo-400">{currentW.toFixed(2)}</strong></span>
-					<span>J(w) = <strong class="font-mono text-emerald-400">{calculateLoss(currentW).toFixed(2)}</strong></span>
+					<span>
+						J(w) = <strong class="font-mono text-emerald-400">
+							{calculateLoss(currentW).toFixed(2)}
+						</strong>
+					</span>
 				</div>
 			</div>
 		</div>
 
-		<div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800">
+		<div
+			class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800"
+		>
 			<svg viewBox="0 0 100 100" class="h-64 w-full select-none" preserveAspectRatio="none">
 				<defs>
 					<pattern id="gd-grid" width="10" height="10" patternUnits="userSpaceOnUse">
@@ -193,9 +208,17 @@
 				/>
 			</svg>
 			<div class="mt-2 flex justify-center gap-4 text-[11px] text-neutral-400">
-				<span class="flex items-center space-x-1.5"><span class="h-2 w-2 rounded-full bg-rose-500"></span><span>Current Weight</span></span>
-				<span class="flex items-center space-x-1.5"><span class="h-2 w-2 rounded-full bg-amber-500"></span><span>Step History</span></span>
-				<span class="flex items-center space-x-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span>Global Minimum (w* = 5)</span></span>
+				<span class="flex items-center space-x-1.5">
+					<span class="h-2 w-2 rounded-full bg-rose-500"></span><span>Current Weight</span>
+				</span>
+				<span class="flex items-center space-x-1.5">
+					<span class="h-2 w-2 rounded-full bg-amber-500"></span><span>Step History</span>
+				</span>
+				<span class="flex items-center space-x-1.5">
+					<span class="h-2 w-2 rounded-full bg-emerald-500"></span><span>
+						Global Minimum (w* = 5)
+					</span>
+				</span>
 			</div>
 		</div>
 	</div>

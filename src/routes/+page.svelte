@@ -97,8 +97,10 @@
 				<div class="text-xs font-medium text-neutral-500">Deep Technical Lessons</div>
 			</div>
 			<div>
-				<div class="font-mono text-3xl font-extrabold text-purple-600 dark:text-purple-400">3</div>
-				<div class="text-xs font-medium text-neutral-500">Flagship Simulators</div>
+				<div class="font-mono text-3xl font-extrabold text-purple-600 dark:text-purple-400">
+					{stats.totalSimulators}
+				</div>
+				<div class="text-xs font-medium text-neutral-500">Interactive Simulators</div>
 			</div>
 			<div>
 				<div class="font-mono text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">

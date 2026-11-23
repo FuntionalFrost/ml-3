@@ -4,8 +4,12 @@
 	import { Compass, FlaskConical, Home } from '@lucide/svelte';
 </script>
 
-<div class="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-4 text-center">
-	<div class="mb-4 inline-flex items-center space-x-2 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+<div
+	class="mx-auto flex min-h-[70vh] max-w-2xl flex-col items-center justify-center px-4 text-center"
+>
+	<div
+		class="mb-4 inline-flex items-center space-x-2 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+	>
 		<span>Error {page.status}</span>
 	</div>
 
@@ -14,8 +18,7 @@
 	</h1>
 
 	<p class="mt-3 max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-		{page.error?.message ||
-			'The requested module or resource does not exist in the curriculum.'}
+		{page.error?.message || 'The requested module or resource does not exist in the curriculum.'}
 	</p>
 
 	<div class="mt-8 flex flex-wrap items-center justify-center gap-3">

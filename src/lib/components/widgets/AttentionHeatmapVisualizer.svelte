@@ -32,7 +32,9 @@
 	}
 </script>
 
-<div class="my-8 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+<div
+	class="my-8 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+>
 	<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 		<div>
 			<div class="flex items-center space-x-2">
@@ -42,12 +44,15 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Simulate autoregressive inference state allocations across MHA and Grouped-Query Attention (GQA).
+				Simulate autoregressive inference state allocations across MHA and Grouped-Query Attention
+				(GQA).
 			</p>
 		</div>
 
 		<div class="flex items-center space-x-2">
-			<span class="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+			<span
+				class="rounded-full bg-purple-100 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+			>
 				{savingsMultiplier}x GQA Memory Reduction
 			</span>
 		</div>
@@ -56,7 +61,9 @@
 	<!-- Memory Cards Display -->
 	<div class="my-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
 		<!-- Standard MHA -->
-		<div class="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 dark:border-neutral-800 dark:bg-neutral-950/60">
+		<div
+			class="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 dark:border-neutral-800 dark:bg-neutral-950/60"
+		>
 			<div class="flex items-center justify-between">
 				<span class="text-xs font-semibold text-neutral-500">Multi-Head Attention (MHA)</span>
 				<span class="text-[11px] text-neutral-400">{numHeads} KV Heads</span>
@@ -70,10 +77,16 @@
 		</div>
 
 		<!-- Grouped-Query Attention (GQA) -->
-		<div class="rounded-xl border border-purple-200 bg-purple-50/60 p-4 dark:border-purple-900/40 dark:bg-purple-950/20">
+		<div
+			class="rounded-xl border border-purple-200 bg-purple-50/60 p-4 dark:border-purple-900/40 dark:bg-purple-950/20"
+		>
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-semibold text-purple-700 dark:text-purple-300">Grouped-Query Attention (GQA)</span>
-				<span class="text-[11px] text-purple-600/70 dark:text-purple-400/70">{numKvHeads} KV Heads ({numHeads / numKvHeads} Q per KV)</span>
+				<span class="text-xs font-semibold text-purple-700 dark:text-purple-300">
+					Grouped-Query Attention (GQA)
+				</span>
+				<span class="text-[11px] text-purple-600/70 dark:text-purple-400/70">
+					{numKvHeads} KV Heads ({numHeads / numKvHeads} Q per KV)
+				</span>
 			</div>
 			<div class="mt-2 font-mono text-2xl font-extrabold text-purple-600 dark:text-purple-400">
 				{formatBytes(gqaBytes)}
@@ -122,13 +135,16 @@
 		<div class="space-y-1.5">
 			<div class="flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
 				<span>Cache Numerical Precision</span>
-				<span class="font-mono font-bold text-purple-600 dark:text-purple-400 uppercase">{precision}</span>
+				<span class="font-mono font-bold text-purple-600 uppercase dark:text-purple-400">
+					{precision}
+				</span>
 			</div>
 			<div class="flex gap-2">
 				<button
 					type="button"
 					onclick={() => (precision = 'fp16')}
-					class="flex-1 rounded-lg border py-1 text-xs font-semibold transition-colors {precision === 'fp16'
+					class="flex-1 rounded-lg border py-1 text-xs font-semibold transition-colors {precision ===
+					'fp16'
 						? 'border-purple-600 bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
 						: 'border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}"
 				>
@@ -137,7 +153,8 @@
 				<button
 					type="button"
 					onclick={() => (precision = 'fp8')}
-					class="flex-1 rounded-lg border py-1 text-xs font-semibold transition-colors {precision === 'fp8'
+					class="flex-1 rounded-lg border py-1 text-xs font-semibold transition-colors {precision ===
+					'fp8'
 						? 'border-purple-600 bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
 						: 'border-neutral-200 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}"
 				>

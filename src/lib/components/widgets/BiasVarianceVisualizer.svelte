@@ -31,7 +31,11 @@
 	});
 
 	// Solve polynomial regression via normal equations: (X^T * X + lambda * I) * w = X^T * y
-	function solveNormalEquations(pts: { x: number; y: number }[], deg: number, regLambda: number): number[] {
+	function solveNormalEquations(
+		pts: { x: number; y: number }[],
+		deg: number,
+		regLambda: number
+	): number[] {
 		const p = deg + 1;
 		const XTX: number[][] = Array.from({ length: p }, () => Array(p).fill(0));
 		const XTy: number[] = Array(p).fill(0);
@@ -126,8 +130,10 @@
 
 	// Qualitative regime
 	let regime = $derived.by(() => {
-		if (degree <= 2) return { text: 'Underfitting (High Bias)', color: 'text-amber-500 bg-amber-500/10' };
-		if (degree >= 8) return { text: 'Overfitting (High Variance)', color: 'text-rose-500 bg-rose-500/10' };
+		if (degree <= 2)
+			return { text: 'Underfitting (High Bias)', color: 'text-amber-500 bg-amber-500/10' };
+		if (degree >= 8)
+			return { text: 'Overfitting (High Variance)', color: 'text-rose-500 bg-rose-500/10' };
 		return { text: 'Optimal Generalization', color: 'text-emerald-500 bg-emerald-500/10' };
 	});
 
@@ -169,7 +175,9 @@
 	});
 </script>
 
-<div class="my-8 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+<div
+	class="my-8 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+>
 	<!-- Header -->
 	<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 		<div>
@@ -180,7 +188,8 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Slide degree to transition from high-bias underfitting to high-variance oscillatory overfitting.
+				Slide degree to transition from high-bias underfitting to high-variance oscillatory
+				overfitting.
 			</p>
 		</div>
 
@@ -200,7 +209,9 @@
 	</div>
 
 	<!-- SVG Canvas -->
-	<div class="relative my-4 overflow-hidden rounded-xl border border-neutral-100 bg-neutral-950 p-2 dark:border-neutral-800/80">
+	<div
+		class="relative my-4 overflow-hidden rounded-xl border border-neutral-100 bg-neutral-950 p-2 dark:border-neutral-800/80"
+	>
 		<svg viewBox="0 0 {svgWidth} {svgHeight}" class="h-auto w-full select-none">
 			<!-- Grid lines -->
 			<line
@@ -242,7 +253,9 @@
 		</svg>
 
 		<!-- Legend overlay -->
-		<div class="absolute bottom-3 left-4 flex flex-wrap gap-4 rounded-lg bg-neutral-900/90 px-3 py-1.5 text-[11px] text-neutral-300 backdrop-blur-sm border border-neutral-800">
+		<div
+			class="absolute bottom-3 left-4 flex flex-wrap gap-4 rounded-lg border border-neutral-800 bg-neutral-900/90 px-3 py-1.5 text-[11px] text-neutral-300 backdrop-blur-sm"
+		>
 			<div class="flex items-center space-x-1.5">
 				<span class="inline-block h-2 w-4 rounded-full bg-emerald-500"></span>
 				<span>True f(x) = sin(πx)</span>
@@ -279,7 +292,9 @@
 		<div class="space-y-1.5">
 			<div class="flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
 				<span>L2 Ridge (λ)</span>
-				<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{lambda.toFixed(2)}</span>
+				<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+					{lambda.toFixed(2)}
+				</span>
 			</div>
 			<input
 				type="range"
@@ -295,7 +310,9 @@
 		<div class="space-y-1.5">
 			<div class="flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
 				<span>Noise Variance (σ)</span>
-				<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{noiseLevel.toFixed(2)}</span>
+				<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+					{noiseLevel.toFixed(2)}
+				</span>
 			</div>
 			<input
 				type="range"
@@ -308,19 +325,33 @@
 		</div>
 
 		<!-- Train MSE Metric -->
-		<div class="flex items-center justify-between rounded-xl border border-neutral-100 bg-neutral-50 px-3.5 py-2 dark:border-neutral-800 dark:bg-neutral-800/50">
+		<div
+			class="flex items-center justify-between rounded-xl border border-neutral-100 bg-neutral-50 px-3.5 py-2 dark:border-neutral-800 dark:bg-neutral-800/50"
+		>
 			<div>
-				<div class="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Train MSE</div>
-				<div class="font-mono text-sm font-bold text-neutral-900 dark:text-neutral-100">{trainMse}</div>
+				<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
+					Train MSE
+				</div>
+				<div class="font-mono text-sm font-bold text-neutral-900 dark:text-neutral-100">
+					{trainMse}
+				</div>
 			</div>
 			<span class="text-[11px] text-neutral-400">Fits data</span>
 		</div>
 
 		<!-- Test MSE Metric -->
-		<div class="flex items-center justify-between rounded-xl border border-neutral-100 bg-neutral-50 px-3.5 py-2 dark:border-neutral-800 dark:bg-neutral-800/50">
+		<div
+			class="flex items-center justify-between rounded-xl border border-neutral-100 bg-neutral-50 px-3.5 py-2 dark:border-neutral-800 dark:bg-neutral-800/50"
+		>
 			<div>
-				<div class="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Test MSE</div>
-				<div class="font-mono text-sm font-bold {Number(testMse) > 1 ? 'text-rose-500' : 'text-emerald-500'}">
+				<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
+					Test MSE
+				</div>
+				<div
+					class="font-mono text-sm font-bold {Number(testMse) > 1
+						? 'text-rose-500'
+						: 'text-emerald-500'}"
+				>
 					{testMse}
 				</div>
 			</div>

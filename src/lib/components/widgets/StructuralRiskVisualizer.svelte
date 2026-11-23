@@ -57,7 +57,8 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Balance empirical training error against hypothesis complexity penalty to minimize expected test risk.
+				Balance empirical training error against hypothesis complexity penalty to minimize expected
+				test risk.
 			</p>
 		</div>
 
@@ -68,10 +69,16 @@
 
 	<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
 		<div class="space-y-4">
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Hypothesis Capacity (|H|)</span>
-					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{currentComplexity}</span>
+					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+						{currentComplexity}
+					</span>
 				</div>
 				<input
 					type="range"
@@ -83,21 +90,35 @@
 			</div>
 
 			<div class="grid grid-cols-3 gap-2">
-				<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-950/60">
-					<div class="text-[10px] font-semibold uppercase text-neutral-400">Train Err</div>
-					<div class="mt-0.5 font-mono text-sm font-bold text-sky-600 dark:text-sky-400">{currentTrain.toFixed(1)}</div>
+				<div
+					class="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-950/60"
+				>
+					<div class="text-[10px] font-semibold text-neutral-400 uppercase">Train Err</div>
+					<div class="mt-0.5 font-mono text-sm font-bold text-sky-600 dark:text-sky-400">
+						{currentTrain.toFixed(1)}
+					</div>
 				</div>
-				<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-950/60">
-					<div class="text-[10px] font-semibold uppercase text-neutral-400">Test Err</div>
-					<div class="mt-0.5 font-mono text-sm font-bold text-rose-600 dark:text-rose-400">{currentTest.toFixed(1)}</div>
+				<div
+					class="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-950/60"
+				>
+					<div class="text-[10px] font-semibold text-neutral-400 uppercase">Test Err</div>
+					<div class="mt-0.5 font-mono text-sm font-bold text-rose-600 dark:text-rose-400">
+						{currentTest.toFixed(1)}
+					</div>
 				</div>
-				<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-950/60">
-					<div class="text-[10px] font-semibold uppercase text-neutral-400">Gen Gap</div>
-					<div class="mt-0.5 font-mono text-sm font-bold text-amber-600 dark:text-amber-400">{generalizationGap.toFixed(1)}</div>
+				<div
+					class="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-neutral-800 dark:bg-neutral-950/60"
+				>
+					<div class="text-[10px] font-semibold text-neutral-400 uppercase">Gen Gap</div>
+					<div class="mt-0.5 font-mono text-sm font-bold text-amber-600 dark:text-amber-400">
+						{generalizationGap.toFixed(1)}
+					</div>
 				</div>
 			</div>
 
-			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-3.5 text-center text-white dark:border-neutral-800">
+			<div
+				class="rounded-xl border border-neutral-200 bg-neutral-950 p-3.5 text-center text-white dark:border-neutral-800"
+			>
 				<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
 					Vapnik Structural Risk Bound
 				</div>
@@ -105,7 +126,9 @@
 			</div>
 		</div>
 
-		<div class="relative overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800">
+		<div
+			class="relative overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800"
+		>
 			<svg viewBox="0 0 100 100" class="h-60 w-full select-none" preserveAspectRatio="none">
 				<defs>
 					<pattern id="srm-grid" width="10" height="10" patternUnits="userSpaceOnUse">
@@ -150,8 +173,22 @@
 					stroke-width="1.5"
 				/>
 
-				<circle cx={currentComplexity} cy={100 - currentTrain} r="2.2" fill="#38bdf8" stroke="#ffffff" stroke-width="0.5" />
-				<circle cx={currentComplexity} cy={100 - currentTest} r="2.2" fill="#f43f5e" stroke="#ffffff" stroke-width="0.5" />
+				<circle
+					cx={currentComplexity}
+					cy={100 - currentTrain}
+					r="2.2"
+					fill="#38bdf8"
+					stroke="#ffffff"
+					stroke-width="0.5"
+				/>
+				<circle
+					cx={currentComplexity}
+					cy={100 - currentTest}
+					r="2.2"
+					fill="#f43f5e"
+					stroke="#ffffff"
+					stroke-width="0.5"
+				/>
 			</svg>
 
 			<div class="mt-2 flex flex-wrap justify-center gap-4 text-[11px] text-neutral-300">

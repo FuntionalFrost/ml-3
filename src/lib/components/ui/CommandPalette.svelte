@@ -127,7 +127,8 @@
 							No lessons found for "{query}"
 						</p>
 						<p class="text-xs text-neutral-400 dark:text-neutral-500">
-							Try searching for terms like "attention", "bias-variance", "DPO", "clustering", or "loss".
+							Try searching for terms like "attention", "bias-variance", "DPO", "clustering", or
+							"loss".
 						</p>
 					</div>
 				{:else}
@@ -141,7 +142,7 @@
 								class="flex w-full items-start justify-between rounded-xl px-3.5 py-3 text-left transition-colors {selectedIndex ===
 								i
 									? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-100'
-									: 'hover:bg-neutral-50 text-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800/50'}"
+									: 'text-neutral-700 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-800/50'}"
 							>
 								<div class="flex items-start space-x-3">
 									<div class="mt-0.5 shrink-0">

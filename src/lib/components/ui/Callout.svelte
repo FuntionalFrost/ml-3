@@ -89,7 +89,7 @@
 					<IconComponent class="h-4 w-4" />
 				</span>
 				<div class="flex items-center space-x-2">
-					<span class="text-xs font-semibold uppercase tracking-wider {cfg.text}">
+					<span class="text-xs font-semibold tracking-wider uppercase {cfg.text}">
 						{title || cfg.label}
 					</span>
 				</div>
@@ -108,7 +108,7 @@
 					<IconComponent class="h-4 w-4" />
 				</span>
 				<div class="flex items-center space-x-2">
-					<span class="text-xs font-semibold uppercase tracking-wider {cfg.text}">
+					<span class="text-xs font-semibold tracking-wider uppercase {cfg.text}">
 						{title || cfg.label}
 					</span>
 				</div>
@@ -117,7 +117,9 @@
 	{/if}
 
 	{#if isOpen}
-		<div class="border-t border-neutral-200/50 px-4 py-3 text-sm leading-relaxed dark:border-neutral-800/60 {cfg.text}">
+		<div
+			class="border-t border-neutral-200/50 px-4 py-3 text-sm leading-relaxed dark:border-neutral-800/60 {cfg.text}"
+		>
 			{#if children}
 				{@render children()}
 			{/if}

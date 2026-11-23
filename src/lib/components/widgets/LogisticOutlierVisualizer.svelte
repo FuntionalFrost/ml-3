@@ -77,15 +77,19 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Drag the positive outlier rightward to see why squared-error regression shifts the 0.5 boundary while Logistic Regression stays stable.
+				Drag the positive outlier rightward to see why squared-error regression shifts the 0.5
+				boundary while Logistic Regression stays stable.
 			</p>
 		</div>
 
-		<div class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950">
+		<div
+			class="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1 dark:border-neutral-800 dark:bg-neutral-950"
+		>
 			<button
 				type="button"
 				onclick={() => (modelType = 'logistic')}
-				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType === 'logistic'
+				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType ===
+				'logistic'
 					? 'bg-indigo-600 text-white shadow-xs'
 					: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'}"
 			>
@@ -94,7 +98,8 @@
 			<button
 				type="button"
 				onclick={() => (modelType = 'linear')}
-				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType === 'linear'
+				class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors {modelType ===
+				'linear'
 					? 'bg-rose-600 text-white shadow-xs'
 					: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'}"
 			>
@@ -105,8 +110,12 @@
 
 	<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
 		<div class="space-y-4">
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-2 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Outlier X-Position</span>
 					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{outlierX}</span>
 				</div>
@@ -119,16 +128,22 @@
 				/>
 			</div>
 
-			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-center text-white dark:border-neutral-800">
+			<div
+				class="rounded-xl border border-neutral-200 bg-neutral-950 p-4 text-center text-white dark:border-neutral-800"
+			>
 				{#if modelType === 'logistic'}
-					<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">Sigmoid Hypothesis</div>
+					<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
+						Sigmoid Hypothesis
+					</div>
 					<Maths tex={sigmoidTex} display={true} />
 					<p class="text-xs text-neutral-300">
 						Bernoulli log-loss saturates for confident points, keeping the boundary anchored at
 						<strong class="font-mono text-emerald-400">x = {activeBoundary.toFixed(1)}</strong>.
 					</p>
 				{:else}
-					<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">Linear Hypothesis</div>
+					<div class="text-[10px] font-semibold tracking-wider text-neutral-400 uppercase">
+						Linear Hypothesis
+					</div>
 					<Maths tex="h_\theta(x) = \theta_0 + \theta_1 x" display={true} />
 					<p class="text-xs text-neutral-300">
 						Minimizing MSE penalizes distance from 1.0, dragging the 0.5 threshold to
@@ -138,12 +153,30 @@
 			</div>
 		</div>
 
-		<div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800">
+		<div
+			class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 p-3 lg:col-span-2 dark:border-neutral-800"
+		>
 			<svg viewBox="0 0 150 100" class="h-60 w-full select-none">
-				<line x1="0" y1="50" x2="150" y2="50" stroke="#334155" stroke-dasharray="2 2" stroke-width="0.6" />
+				<line
+					x1="0"
+					y1="50"
+					x2="150"
+					y2="50"
+					stroke="#334155"
+					stroke-dasharray="2 2"
+					stroke-width="0.6"
+				/>
 				<text x="3" y="47" font-size="3.5" fill="#94a3b8">p = 0.5 Threshold</text>
 
-				<line x1={activeBoundary} y1="10" x2={activeBoundary} y2="90" stroke="#10b981" stroke-width="1" stroke-dasharray="3 2" />
+				<line
+					x1={activeBoundary}
+					y1="10"
+					x2={activeBoundary}
+					y2="90"
+					stroke="#10b981"
+					stroke-width="1"
+					stroke-dasharray="3 2"
+				/>
 
 				{#if modelType === 'linear'}
 					<path d={linearPath} fill="none" stroke="#f43f5e" stroke-width="1.8" />

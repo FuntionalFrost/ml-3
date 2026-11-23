@@ -76,7 +76,12 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				order: 2,
 				estimatedMinutes: 45,
 				difficulty: 'Intermediate',
-				tags: ['Bias-Variance', 'L1/L2 Regularization', 'Mathematical Proof', 'Interactive Visualizer'],
+				tags: [
+					'Bias-Variance',
+					'L1/L2 Regularization',
+					'Mathematical Proof',
+					'Interactive Visualizer'
+				],
 				isFlagship: true
 			},
 			{
@@ -485,15 +490,19 @@ export function getAdjacentLessons(
 	};
 }
 
+const widgetModules = import.meta.glob('/src/lib/components/widgets/*.svelte');
+
 export function getCurriculumStats() {
 	const modules = CURRICULUM_MODULES;
 	const lessons = getAllLessons();
 	const totalMinutes = lessons.reduce((acc, l) => acc + l.estimatedMinutes, 0);
 	const flagshipCount = lessons.filter((l) => l.isFlagship).length;
+	const totalSimulators = Object.keys(widgetModules).length;
 	return {
 		totalModules: modules.length,
 		totalLessons: lessons.length,
 		totalHours: Math.round(totalMinutes / 60),
-		flagshipCount
+		flagshipCount,
+		totalSimulators
 	};
 }

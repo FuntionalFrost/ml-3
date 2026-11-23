@@ -1,54 +1,70 @@
-# sv
+# ML-3: Interactive Machine Learning & Frontier AI Curriculum
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+An interactive, static-rendered machine learning textbook and simulation laboratory built with **SvelteKit**, **Svelte 5**, **Tailwind CSS v4**, **mdsvex**, and **KaTeX**.
 
-## Creating a project
+Repository: <https://github.com/FuntionalFrost/ml-3>
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Highlights
 
-```sh
-# create a new project
-npx sv create my-app
-```
+- **9 Curriculum Modules & 31 Lessons**: Structured progression from mathematical foundations, statistical learning, and classical supervised/unsupervised methods to deep learning, frontier architectures (MoE, Mamba, Diffusion, Flow Matching, GRPO/Reasoning), reinforcement learning, and formal/hybrid AI (Lean 4 & Physics-informed ML).
+- **19 Interactive Simulators & `/labs` Gallery**: Embedded visualizations and a dedicated `/labs` route for exploring concepts hands-on (bias–variance & Ridge regularization, SVMs, gradient descent/optimizers, attention, backprop/autodiff, diffusion, RL, and more).
+- **LaTeX Math & Code Experiences**: Build-time KaTeX math preprocessing via a custom `enforce: 'pre'` Vite plugin, paired with `yaxa-svelte` `<CodeBlock>`, `<CodeTabs>`, and `<CodeDiff>` components.
+- **Static Deployment Ready**: Prerendered to static HTML/CSS/JS via `@sveltejs/adapter-static`.
 
-To recreate this project with the same configuration:
+## Tech Stack
 
-```sh
-# recreate this project
-pnpm dlx sv@1.3.0 create --template minimal --types ts --add prettier eslint tailwindcss="plugins:typography" sveltekit-adapter="adapter:static" ai-tools="ide:gemini+tools:mcp,svelte-code-writer,svelte-core-bestpractices,svelte-file-editor+mcpSetup:remote+optInSkills:none" --install pnpm ml-3
-```
+- **Framework**: [SvelteKit 3](https://svelte.dev/docs/kit) & [Svelte 5](https://svelte.dev/) (Runes)
+- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) (`@tailwindcss/vite` + `@tailwindcss/typography`) & [`yaxa-svelte`](https://github.com/)
+- **Content & Math**: [`mdsvex`](https://mdsvex.pngwn.io/) (`1.0.1`) & [`katex`](https://katex.org/)
+- **Icons**: [`@lucide/svelte`](https://lucide.dev/)
+- **Testing & Quality**: [Vitest](https://vitest.dev/), `svelte-check`, ESLint, Prettier
 
-## Adding features
+## Getting Started
 
-Add features to your project with `sv add`:
+### Prerequisites
 
-```sh
-npx sv add
-```
+- **Node.js** (LTS)
+- **pnpm**
 
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+### Install & Run Locally
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+pnpm install
+pnpm dev
 ```
 
-## Building
+Open `http://localhost:5173` in your browser (or run `pnpm dev -- --open`).
 
-To create a production version of your app:
+## Scripts
 
-```sh
-npm run build
+| Command        | Description                                                               |
+| -------------- | ------------------------------------------------------------------------- |
+| `pnpm dev`     | Start the Vite development server                                         |
+| `pnpm build`   | Build and prerender the static site into `build/`                         |
+| `pnpm preview` | Preview the production build locally                                      |
+| `pnpm test`    | Run Vitest unit tests (`tests/curriculum.test.ts`, `tests/katex.test.ts`) |
+| `pnpm check`   | Run `svelte-kit sync` and `svelte-check` TypeScript/Svelte diagnostics    |
+| `pnpm lint`    | Check formatting with Prettier and lint with ESLint                       |
+| `pnpm format`  | Format files with Prettier                                                |
+
+## Project Structure
+
+```text
+ml-3/
+├── src/
+│   ├── content/modules/        # 9 module directories containing 31 .svx lessons
+│   ├── lib/
+│   │   ├── components/
+│   │   │   ├── layout/         # Header, Sidebar, TOC, navigation chrome
+│   │   │   ├── mdsvex/         # Callout, CodeTabs, CodeDiff, lesson primitives
+│   │   │   └── widgets/        # 19 interactive Svelte 5 simulator widgets
+│   │   └── data/
+│   │       └── curriculum.ts   # Module/lesson metadata and dynamic curriculum/simulator stats
+│   └── routes/
+│       ├── +page.svelte        # Landing page with curriculum overview & live stats
+│       ├── labs/               # /labs interactive simulator gallery
+│       └── modules/            # Lesson routes
+├── static/                     # Static assets (e.g., og-image.svg)
+├── tests/                      # Vitest tests for curriculum integrity & KaTeX preprocessing
+└── vite.config.ts              # Vite + mdsvex + custom KaTeX pre-processor configuration
 ```
-
-You can preview the production build with `npm run preview`.

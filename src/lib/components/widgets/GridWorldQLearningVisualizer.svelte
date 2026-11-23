@@ -144,12 +144,15 @@
 				</h3>
 			</div>
 			<p class="text-xs text-neutral-500 dark:text-neutral-400">
-				Train an agent via Bellman optimality updates to navigate around hazards (+100 goal, -100 pit, -1 step).
+				Train an agent via Bellman optimality updates to navigate around hazards (+100 goal, -100
+				pit, -1 step).
 			</p>
 		</div>
 
 		<div class="flex items-center space-x-2">
-			<span class="rounded-full bg-indigo-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+			<span
+				class="rounded-full bg-indigo-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400"
+			>
 				Episodes: {episodeCount}
 			</span>
 		</div>
@@ -157,28 +160,67 @@
 
 	<div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
 		<div class="space-y-3">
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-1 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-1 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Learning Rate (α)</span>
-					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">{alpha.toFixed(2)}</span>
+					<span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+						{alpha.toFixed(2)}
+					</span>
 				</div>
-				<input type="range" min="0.05" max="0.9" step="0.05" bind:value={alpha} class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-indigo-600 dark:bg-neutral-700" />
+				<input
+					type="range"
+					min="0.05"
+					max="0.9"
+					step="0.05"
+					bind:value={alpha}
+					class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-indigo-600 dark:bg-neutral-700"
+				/>
 			</div>
 
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-1 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-1 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Discount Factor (γ)</span>
-					<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">{gamma.toFixed(2)}</span>
+					<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+						{gamma.toFixed(2)}
+					</span>
 				</div>
-				<input type="range" min="0.1" max="0.99" step="0.01" bind:value={gamma} class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-emerald-600 dark:bg-neutral-700" />
+				<input
+					type="range"
+					min="0.1"
+					max="0.99"
+					step="0.01"
+					bind:value={gamma}
+					class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-emerald-600 dark:bg-neutral-700"
+				/>
 			</div>
 
-			<div class="rounded-xl border border-neutral-100 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60">
-				<div class="mb-1 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300">
+			<div
+				class="rounded-xl border border-neutral-100 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60"
+			>
+				<div
+					class="mb-1 flex justify-between text-xs font-medium text-neutral-700 dark:text-neutral-300"
+				>
 					<span>Exploration Rate (ε)</span>
-					<span class="font-mono font-bold text-amber-600 dark:text-amber-400">{epsilon.toFixed(2)}</span>
+					<span class="font-mono font-bold text-amber-600 dark:text-amber-400">
+						{epsilon.toFixed(2)}
+					</span>
 				</div>
-				<input type="range" min="0" max="0.9" step="0.05" bind:value={epsilon} class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-amber-600 dark:bg-neutral-700" />
+				<input
+					type="range"
+					min="0"
+					max="0.9"
+					step="0.05"
+					bind:value={epsilon}
+					class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-neutral-200 accent-amber-600 dark:bg-neutral-700"
+				/>
 			</div>
 
 			<div class="flex flex-wrap gap-2">
@@ -211,12 +253,18 @@
 				</button>
 			</div>
 
-			<div class="rounded-xl border border-neutral-200 bg-neutral-950 p-2.5 text-center text-xs text-white dark:border-neutral-800">
-				<Maths tex={'Q(s,a) \\leftarrow Q(s,a) + \\alpha [r + \\gamma \\max_{a\'} Q(s\',a\') - Q(s,a)]'} />
+			<div
+				class="rounded-xl border border-neutral-200 bg-neutral-950 p-2.5 text-center text-xs text-white dark:border-neutral-800"
+			>
+				<Maths
+					tex={"Q(s,a) \\leftarrow Q(s,a) + \\alpha [r + \\gamma \\max_{a'} Q(s',a') - Q(s,a)]"}
+				/>
 			</div>
 		</div>
 
-		<div class="flex flex-col justify-center rounded-xl border border-neutral-200 bg-neutral-950 p-4 lg:col-span-2 dark:border-neutral-800">
+		<div
+			class="flex flex-col justify-center rounded-xl border border-neutral-200 bg-neutral-950 p-4 lg:col-span-2 dark:border-neutral-800"
+		>
 			<div class="mx-auto grid w-full max-w-md grid-cols-5 gap-2">
 				{#each Array.from({ length: rows }, (_, y) => y) as y (y)}
 					{#each Array.from({ length: cols }, (_, x) => x) as x (x)}

@@ -245,7 +245,9 @@
 					Forward Execution Trace
 				</div>
 				<p>
-					<span class="text-indigo-400">z</span> = ({x1.toFixed(2)} &times; {w1.toFixed(2)}) + ({x2.toFixed(2)}
+					<span class="text-indigo-400">z</span> = ({x1.toFixed(2)} &times; {w1.toFixed(2)}) + ({x2.toFixed(
+						2
+					)}
 					&times; {w2.toFixed(2)}) + <span class="text-emerald-400">{bias.toFixed(2)}</span> =
 					<strong class="text-white">{z.toFixed(4)}</strong>
 				</p>
@@ -258,9 +260,9 @@
 			<p
 				class="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
 			>
-				<strong>Linear Separability Limit:</strong> A single neuron defines one linear hyperplane
-				(w₁x₁ + w₂x₂ + b = 0), which cannot represent non-linearly separable functions like
-				XOR—motivating multi-layer hidden representations.
+				<strong>Linear Separability Limit:</strong> A single neuron defines one linear hyperplane (w₁x₁
+				+ w₂x₂ + b = 0), which cannot represent non-linearly separable functions like XOR—motivating multi-layer
+				hidden representations.
 			</p>
 		</div>
 	</div>

@@ -1,36 +1,114 @@
 ---
 title: "Generative Models: Latent Diffusion & Flow Matching"
 description: "DDPM forward/reverse stochastic differential equations, classifier-free guidance, and Rectified Flow matching."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+order: 4
+estimatedMinutes: 45
+difficulty: Frontier
+tags: ["Diffusion", "DDPM", "Flow Matching", "Rectified Flow", "Classifier-Free Guidance"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const ddpmLossCode = `import torch
+import torch.nn.functional as F
+
+def ddpm_training_loss(
+    eps_model,
+    x0: torch.Tensor,          # Clean data / VAE latent (B, C, H, W)
+    sqrt_alphas_cumprod,       # precomputed sqrt(alpha_bar_t)
+    sqrt_one_minus_alpha_bar   # precomputed sqrt(1 - alpha_bar_t)
+) -> torch.Tensor:
+    B = x0.size(0)
+    t = torch.randint(0, len(sqrt_alphas_cumprod), (B,), device=x0.device)
+    eps = torch.randn_like(x0)
+
+    # Closed-form forward jump from x_0 to x_t
+    a_t = sqrt_alphas_cumprod[t].view(B, 1, 1, 1)
+    b_t = sqrt_one_minus_alpha_bar[t].view(B, 1, 1, 1)
+    x_t = a_t * x0 + b_t * eps
+
+    # Predict injected Gaussian noise
+    eps_pred = eps_model(x_t, t)
+    return F.mse_loss(eps_pred, eps)`;
+
+	const flowMatchingCode = `import torch
+import torch.nn.functional as F
+
+def rectified_flow_loss(velocity_model, x1: torch.Tensor) -> torch.Tensor:
+    """
+    Conditional Flow Matching / Rectified Flow training step.
+    Learns straight-line velocity vector field from noise x0 ~ N(0, I) to data x1.
+    """
+    B = x1.size(0)
+    x0 = torch.randn_like(x1)
+    t = torch.rand(B, 1, 1, 1, device=x1.device)
+
+    # Linear interpolation along optimal transport path
+    x_t = (1.0 - t) * x0 + t * x1
+    target_velocity = x1 - x0
+
+    pred_velocity = velocity_model(x_t, t.squeeze())
+    return F.mse_loss(pred_velocity, target_velocity)`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of generative models: latent diffusion & flow matching.
+Derive how generative models transform isotropic Gaussian noise into sharp high-resolution images and video—from <strong>DDPM denoising diffusion</strong> and <strong>Classifier-Free Guidance</strong> to straight-path <strong>Rectified Flow Matching</strong>.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Denoising Diffusion Probabilistic Models (DDPM)
 
-$$q(x_t \mid x_{t-1}) = \mathcal{N}(x_t; \sqrt{1-\beta_t}x_{t-1}, \beta_t I), \quad \frac{dx}{dt} = v_\theta(x, t)$$
+A diffusion model defines two Markov chains over $T$ timesteps:
+1. **Forward Noising Process $q(\mathbf{x}_t \mid \mathbf{x}_{t-1})$**: Gradually destroys data $\mathbf{x}_0$ by injecting Gaussian noise according to variance schedule $\beta_1, \dots, \beta_T$:
+   $$q(\mathbf{x}_t \mid \mathbf{x}_{t-1}) = \mathcal{N}\left(\mathbf{x}_t; \sqrt{1 - \beta_t}\mathbf{x}_{t-1}, \beta_t \mathbf{I}\right)$$
 
-## 2. Score-Based SDEs & Denoising Diffusion
+Defining $\alpha_t = 1 - \beta_t$ and $\bar{\alpha}_t = \prod_{s=1}^t \alpha_s$, we can jump directly to any arbitrary timestep $t$ in closed form:
 
-DDPMs destroy data structure via a forward Ornstein-Uhlenbeck diffusion process, then learn a reverse denoiser estimating score gradients $\nabla_x \log p_t(x)$.
+$$\mathbf{x}_t = \sqrt{\bar{\alpha}_t}\mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t}\boldsymbol{\epsilon}, \qquad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \mathbf{I})$$
 
-## 3. Flow Matching & Rectified Straight Velocity Vector Fields
+2. **Reverse Denoising Process $p_\theta(\mathbf{x}_{t-1} \mid \mathbf{x}_t)$**: Ho et al. (2020) showed that maximizing the variational ELBO simplifies to training a U-Net or Diffusion Transformer (DiT) $\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, t)$ to predict the injected noise $\boldsymbol{\epsilon}$:
 
-Flow matching replaces stochastic diffusion curves with straight-line probability trajectories between standard Gaussian priors and target data distributions, drastically reducing inference solver steps.
+$$\mathcal{L}_{\text{simple}}(\theta) = \mathbb{E}_{t, \mathbf{x}_0, \boldsymbol{\epsilon}} \left[ \| \boldsymbol{\epsilon} - \boldsymbol{\epsilon}_\theta(\sqrt{\bar{\alpha}_t}\mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t}\boldsymbol{\epsilon}, t) \|_2^2 \right]$$
 
+---
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+## 2. Latent Diffusion & Classifier-Free Guidance (CFG)
+
+Running diffusion directly in pixel space ($1024 \times 1024 \times 3$) is prohibitively expensive. **Latent Diffusion Models (LDMs)** first compress images $8\times$ spatially into a perceptual **VAE latent space** $\mathbf{z} = \mathcal{E}(\mathbf{x})$, then run diffusion in latent space.
+
+To enforce strong prompt adherence without an external classifier, **Classifier-Free Guidance (CFG)** randomly drops the text condition $c = \varnothing$ during training (10–20% of steps) and extrapolates the predicted score at inference with guidance scale $w > 1$:
+
+$$\tilde{\boldsymbol{\epsilon}}_\theta(\mathbf{z}_t, c) = \boldsymbol{\epsilon}_\theta(\mathbf{z}_t, \varnothing) + w \left( \boldsymbol{\epsilon}_\theta(\mathbf{z}_t, c) - \boldsymbol{\epsilon}_\theta(\mathbf{z}_t, \varnothing) \right)$$
+
+---
+
+## 3. Flow Matching & Rectified Flows
+
+Classical DDPM trajectories follow curved stochastic paths requiring 50–1000 solver steps (or DDIM ODE approximations). **Flow Matching** (Lipman et al., 2023; used in Stable Diffusion 3 and Flux) directly learns a continuous-time **velocity vector field** $\mathbf{v}_\theta(\mathbf{x}_t, t)$ along straight linear paths between noise $\mathbf{x}_0 \sim \mathcal{N}(0, \mathbf{I})$ and data $\mathbf{x}_1 \sim p_{\text{data}}$:
+
+<Callout type="proof" title="Linear Conditional Flow Matching Objective" collapsible={true} defaultOpen={true}>
+
+Define the linear interpolation path $\mathbf{x}_t = (1 - t)\mathbf{x}_0 + t\mathbf{x}_1$ for $t \in [0, 1]$. Differentiating with respect to $t$ gives the constant target conditional velocity:
+
+$$\frac{d\mathbf{x}_t}{dt} = \mathbf{x}_1 - \mathbf{x}_0$$
+
+Regressing a neural velocity field $\mathbf{v}_\theta(\mathbf{x}_t, t)$ onto $\mathbf{x}_1 - \mathbf{x}_0$ via MSE:
+
+$$\mathcal{L}_{\text{CFM}}(\theta) = \mathbb{E}_{t \sim \mathcal{U}(0,1), \mathbf{x}_0, \mathbf{x}_1} \left[ \left\| \mathbf{v}_\theta\big((1-t)\mathbf{x}_0 + t\mathbf{x}_1, t\big) - (\mathbf{x}_1 - \mathbf{x}_0) \right\|_2^2 \right]$$
+
+Because the marginal ODE trajectories are nearly straight lines, Euler integration $\mathbf{x}_{t+\Delta t} = \mathbf{x}_t + \Delta t \, \mathbf{v}_\theta(\mathbf{x}_t, t)$ generates high-fidelity samples in just **4–20 steps**. $\blacksquare$
 </Callout>
+
+---
+
+## 4. PyTorch Implementations: DDPM vs. Flow Matching
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (DDPM Noise Loss)', language: 'python', code: ddpmLossCode, filename: 'ddpm_loss.py' },
+		{ label: 'PyTorch (Rectified Flow Loss)', language: 'python', code: flowMatchingCode, filename: 'flow_matching.py' }
+	]}
+/>

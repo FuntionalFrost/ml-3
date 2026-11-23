@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { CURRICULUM_MODULES } from '../../data/curriculum.js';
+	import { CURRICULUM_MODULES, getCurriculumStats } from '../../data/curriculum.js';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { ChevronRight, Sparkles, BookOpen, Layers, FlaskConical } from '@lucide/svelte';
+
+	const stats = getCurriculumStats();
 
 	let {
 		onLinkClick
@@ -31,11 +33,15 @@
 <aside class="flex h-full flex-col">
 	<div class="p-4 pb-2">
 		<div class="flex items-center justify-between">
-			<div class="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+			<div
+				class="flex items-center space-x-2 text-xs font-semibold tracking-wider text-neutral-500 uppercase dark:text-neutral-400"
+			>
 				<Layers class="h-3.5 w-3.5" />
 				<span>Curriculum Syllabus</span>
 			</div>
-			<span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+			<span
+				class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400"
+			>
 				9 Modules
 			</span>
 		</div>
@@ -45,7 +51,8 @@
 		<a
 			href={resolve('/labs')}
 			onclick={onLinkClick}
-			class="mb-2 flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition-colors {currentPath === '/labs'
+			class="mb-2 flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition-colors {currentPath ===
+			'/labs'
 				? 'border-indigo-500/40 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
 				: 'border-neutral-200/80 bg-neutral-50/80 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900/60 dark:text-neutral-300 dark:hover:bg-neutral-800'}"
 		>
@@ -53,8 +60,10 @@
 				<FlaskConical class="h-3.5 w-3.5 text-indigo-500" />
 				<span>Interactive ML Labs</span>
 			</span>
-			<span class="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
-				13
+			<span
+				class="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400"
+			>
+				{stats.totalSimulators}
 			</span>
 		</a>
 
@@ -62,7 +71,11 @@
 			{@const isOpen = openModules[mod.slug] ?? false}
 			{@const isModuleActive = currentPath.includes(mod.slug)}
 
-			<div class="rounded-xl transition-colors {isModuleActive ? 'bg-neutral-100/70 dark:bg-neutral-900/60' : ''}">
+			<div
+				class="rounded-xl transition-colors {isModuleActive
+					? 'bg-neutral-100/70 dark:bg-neutral-900/60'
+					: ''}"
+			>
 				<!-- Module Accordion Header -->
 				<button
 					type="button"
@@ -91,7 +104,7 @@
 
 				<!-- Module Lessons List -->
 				{#if isOpen}
-					<div class="space-y-0.5 pb-2 pl-7 pr-2 pt-0.5">
+					<div class="space-y-0.5 pt-0.5 pr-2 pb-2 pl-7">
 						{#each mod.lessons as lesson (lesson.slug)}
 							{@const lessonPath = resolve('/modules/[moduleSlug]/[lessonSlug]', {
 								moduleSlug: mod.slug,

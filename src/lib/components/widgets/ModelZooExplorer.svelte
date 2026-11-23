@@ -258,7 +258,8 @@
 				<button
 					type="button"
 					onclick={() => (selectedParadigm = p)}
-					class="rounded-lg px-2.5 py-1 text-xs font-medium transition-colors {selectedParadigm === p
+					class="rounded-lg px-2.5 py-1 text-xs font-medium transition-colors {selectedParadigm ===
+					p
 						? 'bg-indigo-600 text-white'
 						: 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'}"
 				>
@@ -272,7 +273,8 @@
 				<button
 					type="button"
 					onclick={() => (paramFilter = val as 'all' | 'parametric' | 'non-parametric')}
-					class="rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors {paramFilter === val
+					class="rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors {paramFilter ===
+					val
 						? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
 						: 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'}"
 				>
@@ -286,7 +288,9 @@
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
 		<div class="space-y-4 lg:col-span-2">
 			{#each filteredTaxonomy as group (group.paradigm)}
-				<div class="rounded-xl border border-neutral-100 bg-neutral-50/70 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/50">
+				<div
+					class="rounded-xl border border-neutral-100 bg-neutral-50/70 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/50"
+				>
 					<div class="mb-2.5 flex items-center justify-between">
 						<span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {group.badgeClass}">
 							{group.paradigm}
@@ -322,9 +326,13 @@
 		</div>
 
 		<!-- Detail Panel -->
-		<div class="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-950">
+		<div
+			class="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-950"
+		>
 			{#if selectedModel}
-				<div class="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+				<div
+					class="flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800"
+				>
 					<h4 class="text-sm font-bold text-neutral-900 dark:text-white">{selectedModel.name}</h4>
 					<span
 						class="rounded-full px-2 py-0.5 text-[10px] font-semibold {selectedModel.isParametric
@@ -338,11 +346,15 @@
 					{selectedModel.desc}
 				</p>
 				<div class="mt-4 space-y-2.5">
-					<div class="flex items-start space-x-2 rounded-lg bg-emerald-500/10 p-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+					<div
+						class="flex items-start space-x-2 rounded-lg bg-emerald-500/10 p-2.5 text-xs text-emerald-800 dark:text-emerald-300"
+					>
 						<CheckCircle2 class="mt-0.5 h-3.5 w-3.5 shrink-0" />
 						<div><strong class="font-semibold">Strength:</strong> {selectedModel.pros}</div>
 					</div>
-					<div class="flex items-start space-x-2 rounded-lg bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+					<div
+						class="flex items-start space-x-2 rounded-lg bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300"
+					>
 						<AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" />
 						<div><strong class="font-semibold">Limitation:</strong> {selectedModel.cons}</div>
 					</div>

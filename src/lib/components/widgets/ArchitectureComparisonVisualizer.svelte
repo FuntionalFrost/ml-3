@@ -61,8 +61,8 @@
 				GPT (Decoder-Only)
 			</div>
 			<p class="text-neutral-600 dark:text-neutral-400">
-				Future keys (k &gt; q) are masked with &minus;&infin; pre-softmax so predictions condition strictly
-				on past prefix context.
+				Future keys (k &gt; q) are masked with &minus;&infin; pre-softmax so predictions condition
+				strictly on past prefix context.
 			</p>
 		</div>
 	</div>
@@ -73,9 +73,7 @@
 				class="space-y-4 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 dark:border-neutral-800 dark:bg-neutral-950/60"
 			>
 				<div>
-					<span
-						class="mb-2 block text-[11px] font-bold tracking-wider text-neutral-500 uppercase"
-					>
+					<span class="mb-2 block text-[11px] font-bold tracking-wider text-neutral-500 uppercase">
 						Architecture Mode
 					</span>
 					<div

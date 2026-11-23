@@ -51,7 +51,9 @@
 
 {#if headings.length > 0}
 	<aside class="space-y-3">
-		<div class="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+		<div
+			class="flex items-center space-x-2 text-xs font-semibold tracking-wider text-neutral-500 uppercase dark:text-neutral-400"
+		>
 			<List class="h-3.5 w-3.5" />
 			<span>On this page</span>
 		</div>

@@ -43,9 +43,7 @@
 		<div
 			class="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3 text-xs dark:border-neutral-800 dark:bg-neutral-950/60"
 		>
-			<div class="mb-1 font-bold text-red-600 uppercase dark:text-red-400">
-				Standard Attention
-			</div>
+			<div class="mb-1 font-bold text-red-600 uppercase dark:text-red-400">Standard Attention</div>
 			<p class="text-neutral-600 dark:text-neutral-400">
 				Materializes the full N &times; N attention score grid in GPU High-Bandwidth Memory (HBM).
 			</p>
@@ -57,7 +55,8 @@
 				FlashAttention (IO-Aware)
 			</div>
 			<p class="text-neutral-600 dark:text-neutral-400">
-				Fuses QKV matmul + online softmax inside fast on-chip SRAM tiles without storing N &times; N.
+				Fuses QKV matmul + online softmax inside fast on-chip SRAM tiles without storing N &times;
+				N.
 			</p>
 		</div>
 		<div

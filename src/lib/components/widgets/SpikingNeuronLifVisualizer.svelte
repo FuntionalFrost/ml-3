@@ -191,8 +191,8 @@
 				class="rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-xs leading-relaxed text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200"
 			>
 				<strong>Spiking Neural Network Trade-off:</strong> Event-driven spikes consume near-zero idle
-				power on neuromorphic chips (e.g., Intel Loihi), though non-differentiable spike events
-				require surrogate gradients for backpropagation.
+				power on neuromorphic chips (e.g., Intel Loihi), though non-differentiable spike events require
+				surrogate gradients for backpropagation.
 			</p>
 		</div>
 	</div>

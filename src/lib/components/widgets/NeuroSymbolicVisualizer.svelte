@@ -24,7 +24,8 @@
 		if (Number(nnLightDetection.confidence) < 50 || Number(nnObstacleDetection.confidence) < 50) {
 			return {
 				action: 'EMERGENCY_STOP',
-				reason: 'Epistemic confidence fell below 50%. Symbolic safety invariant overrides neural output.'
+				reason:
+					'Epistemic confidence fell below 50%. Symbolic safety invariant overrides neural output.'
 			};
 		}
 		if (nnObstacleDetection.symbol === 'OBSTACLE_DETECTED') {
@@ -117,9 +118,8 @@
 			<div
 				class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs leading-relaxed text-indigo-900 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200"
 			>
-				<strong>Formal Verification Principle:</strong> Neural networks extract fuzzy symbols and
-				confidence scores; the symbolic engine refuses unsafe actions whenever confidence drops
-				below the threshold.
+				<strong>Formal Verification Principle:</strong> Neural networks extract fuzzy symbols and confidence
+				scores; the symbolic engine refuses unsafe actions whenever confidence drops below the threshold.
 			</div>
 		</div>
 
@@ -181,7 +181,9 @@
 			<div
 				class="rounded-xl border border-neutral-200 bg-neutral-50/70 p-4 dark:border-neutral-800 dark:bg-neutral-950/60"
 			>
-				<div class="mb-2 text-xs font-bold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+				<div
+					class="mb-2 text-xs font-bold tracking-wider text-blue-600 uppercase dark:text-blue-400"
+				>
 					System 2 — Deterministic Symbolic Verifier
 				</div>
 				<div

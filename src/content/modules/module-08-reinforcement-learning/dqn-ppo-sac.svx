@@ -1,36 +1,103 @@
 ---
 title: "Deep Q-Networks, PPO & SAC"
 description: "DQN replay memory & target networks, PPO clipped surrogate objectives, and SAC maximum entropy exploration."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+order: 2
+estimatedMinutes: 45
+difficulty: Advanced
+tags: ["DQN", "PPO", "SAC", "Policy Gradients", "Deep RL"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const dqnStepCode = `import torch
+import torch.nn.functional as F
+
+def dqn_td_loss(
+    q_net,
+    target_net,
+    states: torch.Tensor,
+    actions: torch.Tensor,
+    rewards: torch.Tensor,
+    next_states: torch.Tensor,
+    dones: torch.Tensor,
+    gamma: float = 0.99
+) -> torch.Tensor:
+    # Current Q(s, a) predictions
+    q_values = q_net(states).gather(1, actions.unsqueeze(-1)).squeeze(-1)
+
+    # Frozen target network prevents moving-target divergence
+    with torch.no_grad():
+        next_q = target_net(next_states).max(dim=-1).values
+        td_target = rewards + gamma * (1.0 - dones) * next_q
+
+    return F.smooth_l1_loss(q_values, td_target)`;
+
+	const ppoClipCode = `import torch
+
+def ppo_clipped_surrogate_loss(
+    new_logps: torch.Tensor,
+    old_logps: torch.Tensor,
+    advantages: torch.Tensor,
+    clip_eps: float = 0.2
+) -> torch.Tensor:
+    """
+    Proximal Policy Optimization (PPO-Clip) actor objective.
+    Constrains policy updates within [1 - eps, 1 + eps] trust region.
+    """
+    ratio = torch.exp(new_logps - old_logps)
+    unclipped = ratio * advantages
+    clipped = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * advantages
+    return -torch.min(unclipped, clipped).mean()`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of deep q-networks, ppo & sac.
+Master the three pillars of modern Deep Reinforcement Learning: stabilizing off-policy value learning in <strong>DQN</strong>, enforcing trust-region policy updates in <strong>PPO</strong>, and maximizing exploration entropy in <strong>Soft Actor-Critic (SAC)</strong>.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Deep Q-Networks (DQN) & Stabilization
 
-$$\mathcal{L}^{\text{CLIP}}(\theta) = \hat{\mathbb{E}}_t \left[ \min\left( r_t(\theta)\hat{A}_t, \, \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t \right) \right]$$
+Replacing a tabular Q-table with a neural network $Q_\theta(s, a)$ introduces deadly instability due to correlated sequential trajectories and non-stationary bootstrap targets. **DQN** (Mnih et al., 2015) solves both with two mechanisms:
 
-## 2. Value-Based Methods: Deep Q-Networks (DQN)
+1. **Experience Replay Buffer $\mathcal{B}$**: Stores transitions $(s_t, a_t, r_t, s_{t+1}, d_t)$ and samples random i.i.d. mini-batches, breaking temporal correlations.
+2. **Frozen Target Network $Q_{\theta^-}$**: Computes the Bellman target using periodically synced weights $\theta^-$:
 
-DQN stabilizes neural value function estimation using experience replay buffers to decorrelate samples and separate target networks to prevent moving objective instability.
+$$y_i = r_i + \gamma (1 - d_i) \max_{a'} Q_{\theta^-}(s'_i, a'), \qquad \mathcal{L}(\theta) = \mathbb{E}_{(s,a,r,s') \sim \mathcal{B}}\left[ (y_i - Q_\theta(s, a))^2 \right]$$
 
-## 3. Policy Gradients & PPO Clipped Surrogate
+*(Double DQN further eliminates maximization overestimation bias by selecting $a^* = \arg\max_a Q_\theta(s', a)$ with the online network and evaluating it with $Q_{\theta^-}$).*
 
-Proximal Policy Optimization limits policy updates through a clipped surrogate objective, preventing destabilizing updates without requiring complex second-order Hessian calculations.
+---
 
+## 2. Proximal Policy Optimization (PPO)
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+Value-based methods struggle in high-dimensional continuous action spaces. **Policy Gradient** methods directly optimize $\pi_\theta(a \mid s)$, using an **Advantage** estimate $\hat{A}_t = Q(s_t, a_t) - V_\phi(s_t)$ (typically via Generalized Advantage Estimation, GAE) to reduce variance.
+
+However, an overly large policy update step collapses performance irreversibly. **PPO-Clip** (Schulman et al., 2017) prevents destructive updates by clipping the importance sampling ratio $\rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}$:
+
+$$\mathcal{L}^{\text{CLIP}}(\theta) = \mathbb{E}_t \left[ \min\left( \rho_t(\theta)\hat{A}_t, \; \text{clip}(\rho_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t \right) \right]$$
+
+---
+
+## 3. Soft Actor-Critic (SAC) & Maximum Entropy RL
+
+PPO is **on-policy**—it discards samples after each update batch. **SAC** (Haarnoja et al., 2018) achieves high sample efficiency in continuous control by combining off-policy replay buffers with **Maximum Entropy Reinforcement Learning**, augmenting the reward with policy entropy $\mathcal{H}(\pi(\cdot \mid s_t))$:
+
+$$J(\pi) = \sum_{t=0}^T \mathbb{E}_{(s_t, a_t) \sim \rho_\pi} \left[ r(s_t, a_t) + \alpha \mathcal{H}\big(\pi(\cdot \mid s_t)\big) \right]$$
+
+<Callout type="walkthrough" title="Why Maximize Entropy?">
+Maximizing entropy prevents premature collapse onto a single suboptimal deterministic mode, encourages diverse multi-modal exploration, and learns policies robust to environmental perturbations.
 </Callout>
+
+---
+
+## 4. PyTorch Implementations: DQN & PPO
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (DQN Target Loss)', language: 'python', code: dqnStepCode, filename: 'dqn_loss.py' },
+		{ label: 'PyTorch (PPO-Clip Objective)', language: 'python', code: ppoClipCode, filename: 'ppo_clip.py' }
+	]}
+/>

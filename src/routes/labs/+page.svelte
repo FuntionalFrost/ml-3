@@ -172,9 +172,13 @@
 </script>
 
 <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-	<div class="mb-6 flex flex-col gap-3 border-b border-neutral-200 pb-6 sm:flex-row sm:items-end sm:justify-between dark:border-neutral-800">
+	<div
+		class="mb-6 flex flex-col gap-3 border-b border-neutral-200 pb-6 sm:flex-row sm:items-end sm:justify-between dark:border-neutral-800"
+	>
 		<div>
-			<div class="mb-2 inline-flex items-center space-x-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/60 dark:text-indigo-300">
+			<div
+				class="mb-2 inline-flex items-center space-x-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/60 dark:text-indigo-300"
+			>
 				<Sparkles class="h-3.5 w-3.5" />
 				<span>{labs.length} Interactive Simulators</span>
 			</div>
@@ -182,7 +186,8 @@
 				Interactive ML Labs
 			</h1>
 			<p class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">
-				Experiment directly with mathematical models, optimization trajectories, and search algorithms.
+				Experiment directly with mathematical models, optimization trajectories, and search
+				algorithms.
 			</p>
 		</div>
 
@@ -204,7 +209,8 @@
 			<button
 				type="button"
 				onclick={() => (activeId = lab.id)}
-				class="rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all {activeId === lab.id
+				class="rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all {activeId ===
+				lab.id
 					? 'border-indigo-500 bg-indigo-600 text-white shadow-sm'
 					: 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-neutral-700'}"
 			>

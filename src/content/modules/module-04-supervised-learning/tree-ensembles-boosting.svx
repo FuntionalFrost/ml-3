@@ -2,35 +2,119 @@
 title: "Tree Ensembles & Gradient Boosting"
 description: "CART splitting criteria, Bagging (Random Forest), and second-order gradient boosting (XGBoost, LightGBM, CatBoost)."
 order: 1
-estimatedMinutes: 30
+estimatedMinutes: 45
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["Decision Trees", "Random Forest", "XGBoost", "LightGBM", "CatBoost"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const xgbObjectiveCode = `import numpy as np
+
+def xgboost_leaf_weights_and_gain(
+    grad: np.ndarray,   # g_i = dL/dy_hat
+    hess: np.ndarray,   # h_i = d^2L/dy_hat^2
+    reg_lambda: float = 1.0,
+    gamma: float = 0.0
+) -> tuple[float, float]:
+    """
+    Computes exact optimal leaf weight w* and split score for a node
+    using XGBoost's second-order Taylor objective.
+    """
+    G = np.sum(grad)
+    H = np.sum(hess)
+    w_star = -G / (H + reg_lambda)
+    node_score = 0.5 * (G ** 2) / (H + reg_lambda)
+    return float(w_star), float(node_score)`;
+
+	const sklearnBoostingCode = `from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+
+# 1. Variance reduction via Bagging + feature subsampling
+rf = RandomForestClassifier(
+    n_estimators=200,
+    max_features="sqrt",
+    n_jobs=-1,
+    random_state=42
+)
+
+# 2. Bias reduction via histogram-based Gradient Boosting (LightGBM-style)
+gbdt = HistGradientBoostingClassifier(
+    learning_rate=0.05,
+    max_iter=300,
+    max_leaf_nodes=31,
+    l2_regularization=1.0
+)`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of tree ensembles & gradient boosting.
+Understand why tree ensembles dominate structured tabular benchmarks: contrasting variance-reducing <strong>Bagging (Random Forests)</strong> against bias-reducing <strong>Second-Order Gradient Boosting (XGBoost, LightGBM, CatBoost)</strong>.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. CART Decision Trees & Impurity Reduction
 
-$$\mathcal{L}^{(t)} \approx \sum_{i=1}^N \left[ g_i f_t(x_i) + \frac{1}{2} h_i f_t^2(x_i) \right] + \Omega(f_t)$$
+Classification and Regression Trees (CART) recursively partition feature space $\mathbb{R}^D$ using axis-aligned binary splits $x_j \le t$. At each candidate split $(j, t)$ dividing parent node $m$ into left ($L$) and right ($R$) child sets, CART maximizes **impurity reduction**:
 
-## 2. From Decision Stumps to Gradient Boosted Trees
+$$\Delta I(m, j, t) = I(m) - \frac{N_L}{N_m} I(L) - \frac{N_R}{N_m} I(R)$$
 
-Decision trees partition feature space orthogonally via Gini or Entropy reduction. Gradient boosting builds trees sequentially to fit the pseudo-residuals of the previous ensemble.
+Common impurity functions $I(m)$:
+* **Gini Impurity**: $I_{\text{Gini}}(m) = 1 - \sum_{c=1}^C p_{m,c}^2$
+* **Shannon Entropy**: $I_{\text{Entropy}}(m) = -\sum_{c=1}^C p_{m,c} \log_2 p_{m,c}$
+* **Variance (Regression)**: $I_{\text{MSE}}(m) = \frac{1}{N_m}\sum_{i \in m}(y_i - \bar{y}_m)^2$
 
-## 3. Second-Order Taylor Approximation in XGBoost
+Single deep trees have low bias but **extremely high variance**.
 
-By incorporating first-order gradients $g_i$ and second-order Hessians $h_i$, modern boosting achieves optimal leaf weight allocation with explicit structural tree complexity regularization $\Omega(f_t)$.
+---
 
+## 2. Bagging & Random Forests (Variance Reduction)
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+**Bootstrap Aggregating (Bagging)** trains $B$ independent deep trees on bootstrap resamples $\mathcal{D}_b$ of size $N$. Averaging correlated predictions with pairwise correlation $\rho$ and variance $\sigma^2$ yields ensemble variance:
+
+$$\text{Var}\left(\frac{1}{B}\sum_{b=1}^B \hat{f}_b(x)\right) = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2$$
+
+**Random Forests** further de-correlate trees ($\rho \downarrow$) by restricting each split to a random subset of $m \approx \sqrt{D}$ candidate features.
+
+---
+
+## 3. XGBoost: Second-Order Gradient Boosting
+
+Unlike Bagging, **Gradient Boosting** trains trees sequentially in an additive expansion $\hat{y}_i^{(t)} = \hat{y}_i^{(t-1)} + \eta f_t(\mathbf{x}_i)$ where each new tree $f_t$ corrects the residual errors of the ensemble.
+
+<Callout type="proof" title="Derivation of Optimal Leaf Weights & Split Gain in XGBoost" collapsible={true} defaultOpen={true}>
+
+At boosting step $t$, XGBoost minimizes a regularized second-order Taylor approximation around $\hat{y}_i^{(t-1)}$:
+
+$$\mathcal{L}^{(t)} \approx \sum_{i=1}^N \left[ \ell(y_i, \hat{y}_i^{(t-1)}) + g_i f_t(\mathbf{x}_i) + \frac{1}{2} h_i f_t(\mathbf{x}_i)^2 \right] + \gamma T + \frac{1}{2}\lambda \sum_{j=1}^T w_j^2$$
+
+where $g_i = \partial_{\hat{y}^{(t-1)}} \ell$ is the first-order gradient and $h_i = \partial^2_{\hat{y}^{(t-1)}} \ell$ is the Hessian (curvature).
+
+Grouping samples by leaf $I_j = \{i \mid q(\mathbf{x}_i) = j\}$ with $G_j = \sum_{i \in I_j} g_i$ and $H_j = \sum_{i \in I_j} h_i$:
+
+$$\tilde{\mathcal{L}}^{(t)} = \sum_{j=1}^T \left[ G_j w_j + \frac{1}{2}(H_j + \lambda) w_j^2 \right] + \gamma T$$
+
+Setting $\frac{\partial \tilde{\mathcal{L}}^{(t)}}{\partial w_j} = 0$ yields the closed-form optimal leaf weight and **Split Gain**:
+
+$$w_j^* = -\frac{G_j}{H_j + \lambda}, \qquad \text{Gain} = \frac{1}{2}\left[ \frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda} \right] - \gamma$$
+$\blacksquare$
 </Callout>
+
+---
+
+## 4. LightGBM & CatBoost Innovations
+
+* **LightGBM**: Replaces level-wise growth with **leaf-wise (best-first)** growth, bins continuous features into fast histograms, and uses **GOSS** (Gradient-based One-Side Sampling) + **EFB** (Exclusive Feature Bundling) for massive speedups.
+* **CatBoost**: Solves **prediction shift** (target leakage in gradient estimation) via **Ordered Boosting** and builds symmetric **Oblivious Trees** (same split condition across an entire depth level) for ultra-fast CPU inference.
+
+---
+
+## 5. Implementations
+
+<CodeTabs
+	tabs={[
+		{ label: 'NumPy (XGBoost Leaf Math)', language: 'python', code: xgbObjectiveCode, filename: 'xgb_gain.py' },
+		{ label: 'Scikit-Learn (RF vs HistGBDT)', language: 'python', code: sklearnBoostingCode, filename: 'tree_ensembles.py' }
+	]}
+/>

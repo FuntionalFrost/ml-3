@@ -22,7 +22,9 @@
 
 <Seo config={siteConfig} />
 
-<div class="min-h-screen bg-neutral-50 text-neutral-900 transition-colors dark:bg-neutral-950 dark:text-neutral-100 flex flex-col">
+<div
+	class="flex min-h-screen flex-col bg-neutral-50 text-neutral-900 transition-colors dark:bg-neutral-950 dark:text-neutral-100"
+>
 	<Header
 		onOpenSearch={() => (isSearchOpen = true)}
 		onToggleSidebar={() => (isSidebarOpen = !isSidebarOpen)}
@@ -49,14 +51,16 @@
 		</div>
 	{/if}
 
-	<div class="flex-1 flex w-full">
+	<div class="flex w-full flex-1">
 		<!-- Desktop Fixed Sidebar -->
-		<div class="hidden lg:block w-72 shrink-0 border-r border-neutral-200/80 bg-white/50 backdrop-blur-sm dark:border-neutral-800/80 dark:bg-neutral-950/50 sticky top-16 h-[calc(100vh-4rem)] overflow-hidden">
+		<div
+			class="sticky top-16 hidden h-[calc(100vh-4rem)] w-72 shrink-0 overflow-hidden border-r border-neutral-200/80 bg-white/50 backdrop-blur-sm lg:block dark:border-neutral-800/80 dark:bg-neutral-950/50"
+		>
 			<Sidebar />
 		</div>
 
 		<!-- Main Workspace Area -->
-		<main class="flex-1 min-w-0">
+		<main class="min-w-0 flex-1">
 			{@render children()}
 		</main>
 	</div>

@@ -1,36 +1,94 @@
 ---
 title: "Efficient Architectures: MoE & State-Space Models"
 description: "Sparse Mixture of Experts (MoE routing, auxiliary loss) and Linear Attention / State-Space Models (Mamba)."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+order: 3
+estimatedMinutes: 45
+difficulty: Frontier
+tags: ["MoE", "Mamba", "State-Space Models", "Linear Attention", "Sparse Routing"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const moeRouterCode = `import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class TopKMoERouter(nn.Module):
+    """Sparse Top-K Mixture-of-Experts Router with Load-Balancing Auxiliary Loss."""
+    def __init__(self, d_model: int, num_experts: int = 8, top_k: int = 2):
+        super().__init__()
+        self.num_experts = num_experts
+        self.top_k = top_k
+        self.gate = nn.Linear(d_model, num_experts, bias=False)
+
+    def forward(self, x: torch.Tensor):
+        # x: (B, L, D) -> flatten tokens: (N, D)
+        flat_x = x.view(-1, x.size(-1))
+        logits = self.gate(flat_x)                    # (N, E)
+        probs = F.softmax(logits, dim=-1)             # (N, E)
+
+        # Select top-k experts per token and renormalize weights
+        topk_vals, topk_idx = torch.topk(probs, self.top_k, dim=-1)
+        topk_weights = topk_vals / topk_vals.sum(dim=-1, keepdim=True)
+
+        # Switch-Transformer Load Balancing Auxiliary Loss: E * sum(f_i * P_i)
+        one_hot = F.one_hot(topk_idx[:, 0], self.num_experts).float()
+        fraction_routed = one_hot.mean(dim=0)         # f_i
+        mean_router_prob = probs.mean(dim=0)          # P_i
+        aux_loss = self.num_experts * torch.sum(fraction_routed * mean_router_prob)
+
+        return topk_weights, topk_idx, aux_loss`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of efficient architectures: moe & state-space models.
+Overcome the two scaling walls of dense Transformers—<strong>dense FFN compute</strong> and <strong>quadratic $\mathcal{O}(L^2)$ attention</strong>—via Sparse Mixture of Experts (MoE) and sub-quadratic Selective State-Space Models (Mamba).
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Sparse Mixture of Experts (MoE)
 
-$$y = \sum_{i=1}^E G(x)_i E_i(x), \quad G(x) = \text{Softmax}(\text{TopK}(H(x), k))$$
+In a dense Transformer, every token activates 100% of parameters. **Mixture of Experts (MoE)** decouples **total parameter capacity** from **per-token FLOPs** by replacing the dense Feed-Forward Network (FFN) with $E$ parallel expert FFNs $\{E_1, \dots, E_E\}$ and a lightweight linear router $g(\mathbf{x}) = \text{softmax}(\mathbf{W}_g \mathbf{x})$.
 
-## 2. Sparse Mixture of Experts (MoE)
+For each token $\mathbf{x}_t$, only the **top-$k$** experts (typically $k=2$ out of $8\text{–}64$) are evaluated:
 
-MoE routes token representations conditionally through a subset of expert feed-forward networks, scaling model capacity to trillions of parameters while keeping inference FLOPs constant.
+$$\mathbf{y}_t = \sum_{i \in \text{TopK}(g(\mathbf{x}_t))} \tilde{g}_i(\mathbf{x}_t) \, E_i(\mathbf{x}_t)$$
 
-## 3. Continuous State-Space Models (Mamba / S4)
+### Routing Collapse & Load-Balancing Loss
+Without regularization, the router quickly collapses to sending all tokens to the same 1–2 experts (self-reinforcing gradient starvation). The **Switch Auxiliary Loss** penalizes uneven expert utilization:
 
-Structured state-space models reformulate sequence modeling via continuous linear ODEs discretized into linear recurrences, achieving linear $\mathcal{O}(L)$ compute complexity.
+$$\mathcal{L}_{\text{aux}} = \alpha \cdot E \sum_{i=1}^{E} f_i \cdot P_i$$
 
+where $f_i$ is the fraction of tokens dispatched to expert $i$ and $P_i$ is the mean router probability assigned to expert $i$. Minimizing $\mathcal{L}_{\text{aux}}$ enforces uniform routing ($f_i = P_i = 1/E$).
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+---
+
+## 2. Linear Attention & State-Space Models (Mamba)
+
+Standard softmax attention requires $\mathcal{O}(L^2)$ prefill FLOPs and $\mathcal{O}(L)$ KV-cache memory per generated token. **State-Space Models (SSMs)** compress history into a fixed-size hidden state $\mathbf{h}_t \in \mathbb{R}^N$, achieving $\mathcal{O}(L)$ training and **$\mathcal{O}(1)$ constant memory** per decoding step!
+
+<Callout type="proof" title="From Continuous LTI Systems to Mamba Selective Scan" collapsible={true} defaultOpen={true}>
+
+A continuous-time linear state-space system maps 1D input $x(t) \to y(t)$ via latent state $\mathbf{h}(t)$:
+
+$$\mathbf{h}'(t) = \mathbf{A}\mathbf{h}(t) + \mathbf{B}x(t), \qquad y(t) = \mathbf{C}\mathbf{h}(t)$$
+
+Discretizing with step size $\Delta$ via Zero-Order Hold (ZOH) yields the recurrent recurrence:
+
+$$\bar{\mathbf{A}} = \exp(\Delta \mathbf{A}), \qquad \bar{\mathbf{B}} = (\Delta \mathbf{A})^{-1}(\exp(\Delta \mathbf{A}) - \mathbf{I})\cdot \Delta \mathbf{B}$$
+$$\mathbf{h}_t = \bar{\mathbf{A}}\mathbf{h}_{t-1} + \bar{\mathbf{B}}x_t, \qquad y_t = \mathbf{C}\mathbf{h}_t$$
+
+**The Mamba Breakthrough (Gu & Dao, 2023)**: Classical SSMs are time-invariant ($\mathbf{A}, \mathbf{B}, \mathbf{C}$ are constant), preventing content-based filtering (e.g., ignoring filler tokens). **Mamba** makes $\Delta_t, \mathbf{B}_t, \mathbf{C}_t$ **input-dependent functions** of $x_t$ and computes the recurrence in parallel across sequence length $L$ using a hardware-aware **parallel associative scan** in GPU SRAM. $\blacksquare$
 </Callout>
+
+---
+
+## 3. PyTorch Top-K MoE Router Implementation
+
+<CodeTabs
+	tabs={[
+		{ label: 'PyTorch (Top-K MoE Router)', language: 'python', code: moeRouterCode, filename: 'moe_router.py' }
+	]}
+/>
