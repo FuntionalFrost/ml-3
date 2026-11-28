@@ -1,5 +1,6 @@
 <script lang="ts">
 	import './layout.css';
+	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import Header from '#lib/components/layout/Header.svelte';
 	import Sidebar from '#lib/components/layout/Sidebar.svelte';
@@ -14,13 +15,16 @@
 
 	let isSearchOpen = $state(false);
 	let isSidebarOpen = $state(false);
+	let resolvedOgImage = $derived(
+		(page.data?.seo as { ogImage?: string } | undefined)?.ogImage || siteConfig.seo?.defaultOgImage
+	);
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<Seo config={siteConfig} />
+<Seo config={siteConfig} ogImage={resolvedOgImage} />
 
 <div
 	class="flex min-h-screen flex-col bg-neutral-50 text-neutral-900 transition-colors dark:bg-neutral-950 dark:text-neutral-100"

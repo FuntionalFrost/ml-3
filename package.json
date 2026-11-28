@@ -46,6 +46,6 @@
 		"@lucide/svelte": "^1.77.0",
 		"katex": "^0.19.1",
 		"mdsvex": "^1.0.1",
-		"yaxa-svelte": "^2.10.1"
+		"yaxa-svelte": "^2.13.0"
 	}
 }

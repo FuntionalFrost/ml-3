@@ -26,7 +26,9 @@ export default defineConfig({
 				entries: ['*', '/robots.txt', '/llms.txt', '/sitemap.xml', '/sitemap.xsl'],
 				handleUnseenRoutes: 'ignore'
 			},
-			adapter: adapter()
+			adapter: adapter({
+				fallback: '404.html'
+			})
 		})
 	]
 });

@@ -5,7 +5,7 @@ export const siteConfig = defineSiteConfig({
 	title: 'ML Frontier — Foundations to Frontier Machine Learning',
 	description:
 		'A modern, mathematically rigorous educational platform for machine learning, from statistical foundations to frontier generative AI and post-training alignment.',
-	url: 'https://ml-frontier.dev',
+	url: 'https://ml-3.pages.dev',
 	email: 'contact@ml-frontier.dev',
 	project: {
 		type: 'open-source',
@@ -16,7 +16,7 @@ export const siteConfig = defineSiteConfig({
 	},
 	author: {
 		name: 'ML Frontier Team',
-		url: 'https://ml-frontier.dev',
+		url: 'https://ml-3.pages.dev',
 		twitter: '@mlfrontier'
 	},
 	theme: {

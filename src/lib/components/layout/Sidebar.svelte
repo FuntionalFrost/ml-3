@@ -42,7 +42,7 @@
 			<span
 				class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400"
 			>
-				9 Modules
+				{CURRICULUM_MODULES.length} Modules
 			</span>
 		</div>
 	</div>

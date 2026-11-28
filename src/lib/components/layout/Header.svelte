@@ -109,7 +109,7 @@
 			<span class="hidden sm:inline">Search curriculum...</span>
 			<span class="sm:hidden">Search</span>
 			<div class="hidden sm:flex">
-				<Kbd combo="ctrl+k" size="xs" />
+				<Kbd combo={['meta', 'k']} size="xs" />
 			</div>
 		</button>
 

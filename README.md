@@ -2,6 +2,7 @@
 
 An interactive, static-rendered machine learning textbook and simulation laboratory built with **SvelteKit**, **Svelte 5**, **Tailwind CSS v4**, **mdsvex**, and **KaTeX**.
 
+Live Site: <https://ml-3.pages.dev>
 Repository: <https://github.com/FuntionalFrost/ml-3>
 
 ## Highlights

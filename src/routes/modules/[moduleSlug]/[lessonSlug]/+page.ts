@@ -62,7 +62,7 @@ export const load: PageLoad = async ({ params }) => {
 					{ name: 'Home', url: siteConfig.url },
 					{
 						name: `Module ${moduleMeta.number}: ${moduleMeta.title}`,
-						url: `${siteConfig.url}/modules/${moduleSlug}/${lessonSlug}`
+						url: `${siteConfig.url}/#modules`
 					},
 					{ name: lessonMeta.title, url: lessonUrl }
 				])
