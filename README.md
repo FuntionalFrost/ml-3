@@ -69,3 +69,7 @@ ml-3/
 ├── tests/                      # Vitest tests for curriculum integrity & KaTeX preprocessing
 └── vite.config.ts              # Vite + mdsvex + custom KaTeX pre-processor configuration
 ```
+
+## License
+
+Released under the [MIT License](./LICENSE).
