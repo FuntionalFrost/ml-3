@@ -1,0 +1,119 @@
+---
+title: "Vision & Multimodal Models: ViT, CLIP, SigLIP & VLMs"
+description: "Vision Transformer patchification, 2D positional encodings, DINOv2 self-distillation, CLIP InfoNCE vs. SigLIP sigmoid contrastive alignment, and LLaVA-style multimodal LLMs."
+order: 7
+estimatedMinutes: 45
+difficulty: Frontier
+tags: ["Vision Models", "ViT", "CLIP", "SigLIP", "Multimodal", "VLM"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const vitPatchCode = `import torch
+import torch.nn as nn
+
+class ViTPatchEmbed(nn.Module):
+    """
+    Convert an image (B, C, H, W) into flattened patch tokens (B, N, D).
+    Equivalent to splitting into P x P patches and applying a linear projection.
+    """
+    def __init__(self, img_size: int = 224, patch_size: int = 16, in_chans: int = 3, embed_dim: int = 768):
+        super().__init__()
+        self.num_patches = (img_size // patch_size) ** 2
+        self.proj = nn.Conv2d(in_chans, embed_dim, kernel_size=patch_size, stride=patch_size)
+        self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
+        self.pos_embed = nn.Parameter(torch.randn(1, 1 + self.num_patches, embed_dim) * 0.02)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # (B, C, H, W) -> (B, D, H/P, W/P) -> (B, N, D)
+        tokens = self.proj(x).flatten(2).transpose(1, 2)
+        cls = self.cls_token.expand(x.size(0), -1, -1)
+        tokens = torch.cat([cls, tokens], dim=1)
+        return tokens + self.pos_embed`;
+
+	const clipSiglipCode = `import torch
+import torch.nn.functional as F
+
+def clip_infonce_loss(img_emb: torch.Tensor, txt_emb: torch.Tensor, logit_scale: torch.Tensor) -> torch.Tensor:
+    """Symmetric cross-entropy InfoNCE loss over N x N image-text similarity matrix."""
+    img = F.normalize(img_emb, dim=-1)
+    txt = F.normalize(txt_emb, dim=-1)
+    logits = logit_scale.exp() * (img @ txt.T)  # (N, N)
+    labels = torch.arange(logits.size(0), device=logits.device)
+    return 0.5 * (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels))
+
+def siglip_loss(img_emb: torch.Tensor, txt_emb: torch.Tensor, t_prime: torch.Tensor, bias: torch.Tensor) -> torch.Tensor:
+    """
+    Pairwise sigmoid contrastive loss (Zhai et al., 2023):
+    Eliminates global batch softmax reduction for distributed scalability.
+    """
+    img = F.normalize(img_emb, dim=-1)
+    txt = F.normalize(txt_emb, dim=-1)
+    logits = t_prime.exp() * (img @ txt.T) + bias
+    n = logits.size(0)
+    # +1 on diagonal positive pairs, -1 on off-diagonal negatives
+    targets = 2.0 * torch.eye(n, device=logits.device) - 1.0
+    return -F.logsigmoid(targets * logits).sum() / n`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+How did deep vision move from hand-crafted convolutional receptive fields to unified multimodal Transformers? Examine **Vision Transformer (ViT)** tokenization, contrastive **CLIP / SigLIP** embedding geometry, and how **Vision–Language Models (VLMs)** project visual tokens directly into LLM context windows.
+</Callout>
+
+---
+
+## 1. Vision Transformers (ViT): Images as Token Sequences
+
+Rather than hardcoding translation equivariance with sliding $3 \times 3$ kernels, **ViT** (Dosovitskiy et al., 2020) reshapes an image $\mathbf{X} \in \mathbb{R}^{H \times W \times C}$ into a sequence of $N = \frac{HW}{P^2}$ non-overlapping patches of size $P \times P$:
+
+$$\mathbf{z}_0 = \big[\mathbf{x}_{\text{cls}};\; \mathbf{x}_p^{(1)}\mathbf{E};\; \mathbf{x}_p^{(2)}\mathbf{E};\; \dots;\; \mathbf{x}_p^{(N)}\mathbf{E}\big] + \mathbf{E}_{\text{pos}}, \qquad \mathbf{E} \in \mathbb{R}^{(P^2 C) \times D}$$
+
+A standard bidirectional Transformer encoder then applies global self-attention across every pair of patches from layer $1$ onward.
+
+* **Inductive Bias vs. Scale**: CNNs win on small datasets thanks to built-in locality and translation equivariance. ViTs drop those biases, allowing global long-range compositionality that surpasses CNNs once pre-trained at scale (e.g., ImageNet-21k, JFT, or self-supervised **DINOv2**).
+* **Resolution Scaling & 2D RoPE**: Classic learned 1D positional embeddings break when inference resolution changes; modern vision backbones interpolate encodings via bicubic grids or apply **2D Rotary Position Embeddings (2D RoPE)** splitting head dimensions across $(x, y)$ coordinates.
+
+---
+
+## 2. Contrastive Alignment: CLIP & SigLIP
+
+To connect pixels and natural language without fixed classification labels, dual-encoder models learn paired image embeddings $\mathbf{u}_i = f_{\text{img}}(\mathbf{x}_i)$ and text embeddings $\mathbf{v}_i = f_{\text{txt}}(\mathbf{t}_i)$ normalized onto the unit hypersphere $\mathbb{S}^{D-1}$.
+
+<Callout type="proof" title="CLIP Symmetric InfoNCE vs. SigLIP Pairwise Sigmoid">
+Given $N$ normalized image-text pairs in a batch, **CLIP** forms the scaled cosine similarity matrix $S_{ij} = \tau^{-1} \mathbf{u}_i^\top \mathbf{v}_j$ and optimizes symmetric cross-entropy in both image-to-text and text-to-image directions:
+
+$$\mathcal{L}_{\text{CLIP}} = -\frac{1}{2N}\sum_{i=1}^N \left[ \log \frac{\exp(S_{ii})}{\sum_{k=1}^N \exp(S_{ik})} + \log \frac{\exp(S_{ii})}{\sum_{k=1}^N \exp(S_{ki})} \right]$$
+
+Computing $\mathcal{L}_{\text{CLIP}}$ across $N = 32{,}768$ distributed batch items requires expensive all-gather reductions for the softmax denominators $\sum_k \exp(S_{ik})$. **SigLIP** decouples every pair $(i, j)$ into an independent binary logistic problem using $y_{ij} = 2\mathbb{I}[i=j] - 1 \in \{+1, -1\}$ and learnable bias $b$:
+
+$$\mathcal{L}_{\text{SigLIP}} = -\frac{1}{N}\sum_{i=1}^N \sum_{j=1}^N \log \sigma\Big(y_{ij}\big(\tau^{-1}\mathbf{u}_i^\top \mathbf{v}_j + b\big)\Big)$$
+
+Because each $(i, j)$ loss term is independent, SigLIP parallelizes cleanly with chunked all-gather and scales smoothly to small and ultra-large batches alike.
+</Callout>
+
+---
+
+## 3. Vision–Language Models (VLMs) & Any-Resolution Tiling
+
+Modern multimodal LLMs (e.g., **LLaVA**, **Qwen-VL**, **PaliGemma**) unify vision and language inside a single autoregressive Transformer decoder:
+
+1. **Frozen/Adapted Vision Backbone**: Extract dense patch grid features $\mathbf{H}_v \in \mathbb{R}^{N \times D_v}$ from the penultimate layer of a CLIP/SigLIP ViT (keeping spatial structure rather than collapsing to a single `[CLS]` vector).
+2. **Vision–Language Connector**: Map visual patches into the LLM token embedding dimension $D_{\text{llm}}$ via an MLP projector or **Perceiver Resampler / Q-Former** cross-attention compression.
+3. **Autoregressive Sequence Fusion**: Interleave projected visual embeddings directly alongside text token embeddings and optimize standard causal next-token cross-entropy over assistant responses.
+
+<Callout type="pitfall" title="Quadratic Visual Token Explosion & Naive Downsampling">
+Resizing a $2000 \times 1500$ document scan down to $224 \times 224$ destroys fine OCR text, whereas feeding all raw patches multiplies KV-cache and $O(N^2)$ prefill FLOPs. Production VLMs solve this via **dynamic aspect-ratio tiling** (splitting high-res images into $336 \times 336$ crops + a low-res overview thumbnail) paired with **2×2 spatial pixel-shuffle pooling** in the connector.
+</Callout>
+
+---
+
+## 4. Implementation: ViT Patchifier & CLIP/SigLIP Losses
+
+<CodeTabs
+	tabs={[
+		{ label: 'ViT Patch Embed (PyTorch)', language: 'python', filename: 'vit_patch.py', code: vitPatchCode },
+		{ label: 'CLIP vs. SigLIP Loss', language: 'python', filename: 'clip_siglip.py', code: clipSiglipCode }
+	]}
+/>

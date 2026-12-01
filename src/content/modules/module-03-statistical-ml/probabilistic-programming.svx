@@ -1,0 +1,145 @@
+---
+title: "Probabilistic Programming: MCMC, HMC & SVI"
+description: "Declarative generative DAGs, concentration of measure in the Typical Set, Hamiltonian Monte Carlo (HMC / NUTS) leapfrog integrators, and Stochastic Variational Inference (SVI)."
+order: 4
+estimatedMinutes: 45
+difficulty: Advanced
+tags: ["Probabilistic Programming", "MCMC", "HMC", "NUTS", "Variational Inference", "SVI", "Bayesian"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const hmcCode = `import numpy as np
+
+def hmc_step(
+    q_curr: np.ndarray,
+    log_prob_and_grad,
+    step_size: float = 0.05,
+    n_leapfrog: int = 20,
+    rng: np.random.Generator = np.random.default_rng(0)
+) -> tuple[np.ndarray, bool]:
+    """
+    Single Hamiltonian Monte Carlo (HMC) transition with symplectic Leapfrog integration.
+    Maintains exact target posterior invariance via Metropolis correction.
+    """
+    p_curr = rng.standard_normal(size=q_curr.shape)
+    q = q_curr.copy()
+    p = p_curr.copy()
+
+    logp_curr, grad = log_prob_and_grad(q)
+    # Half-step momentum update
+    p = p + 0.5 * step_size * grad
+    for i in range(n_leapfrog):
+        q = q + step_size * p
+        logp_new, grad = log_prob_and_grad(q)
+        if i != n_leapfrog - 1:
+            p = p + step_size * grad
+    p = p + 0.5 * step_size * grad
+    p = -p  # Momentum flip for time reversibility
+
+    H_curr = -logp_curr + 0.5 * np.sum(p_curr ** 2)
+    H_prop = -logp_new + 0.5 * np.sum(p ** 2)
+
+    # Metropolis-Hastings acceptance step (volume-preserving => |det J| == 1!)
+    if np.log(rng.random()) < (H_curr - H_prop):
+        return q, True
+    return q_curr, False`;
+
+	const sviPyroStyleCode = `import torch
+import torch.nn as nn
+
+class ReparamGaussianGuide(nn.Module):
+    """
+    Mean-field Gaussian Variational Posterior q_phi(w) = N(mu, diag(sigma^2)).
+    Uses pathwise reparameterization w = mu + sigma * eps for low-variance ELBO gradients.
+    """
+    def __init__(self, dim: int):
+        super().__init__()
+        self.mu = nn.Parameter(torch.zeros(dim))
+        self.log_std = nn.Parameter(torch.full((dim,), -1.0))
+
+    def sample_and_kl(self) -> tuple[torch.Tensor, torch.Tensor]:
+        std = torch.exp(self.log_std)
+        eps = torch.randn_like(std)
+        w = self.mu + std * eps
+        # Exact analytical KL(N(mu, std^2) || N(0, I))
+        kl = 0.5 * torch.sum(self.mu ** 2 + std ** 2 - 2.0 * self.log_std - 1.0)
+        return w, kl
+
+def svi_elbo_loss(guide: ReparamGaussianGuide, X: torch.Tensor, y: torch.Tensor, noise_std: float = 0.5) -> torch.Tensor:
+    w, kl = guide.sample_and_kl()
+    pred = X @ w
+    nll = 0.5 * torch.sum(((y - pred) / noise_std) ** 2)
+    return nll + kl  # Minimizing -ELBO == NLL + KL(q || prior)`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+**Probabilistic Programming Languages (PPLs)** like Stan, Pyro, and NumPyro separate *domain modeling* from *inference algorithms*. Write a generative model once using random primitives, then automatically compute full posterior uncertainty via **Hamiltonian Monte Carlo (HMC)** or **Stochastic Variational Inference (SVI)**.
+</Callout>
+
+---
+
+## 1. Generative Programs & The Typical Set Problem
+
+In classical statistics, deriving a custom Gibbs sampler or coordinate-ascent variational update required tedious model-specific algebra. A **PPL** compiles a probabilistic program specifying the joint log-density $\log p(\mathbf{x}, \mathbf{z})$ into a differentiable computational graph, letting general-purpose inference engines explore latent variables $\mathbf{z} \in \mathbb{R}^d$.
+
+Why does naive **Random-Walk Metropolis–Hastings** collapse in high dimensions ($d \ge 100$)? Because probability mass in high dimensions concentrates inside a thin hyper-annular shell called the **Typical Set**—where high volume balances decreasing density:
+
+$$\text{Mass} \propto \underbrace{p(\mathbf{z})}_{\text{Density}} \times \underbrace{dV(\mathbf{z})}_{\text{Volume } \propto r^{d-1}\,dr}$$
+
+Isotropic random Gaussian proposals either step outside the narrow Typical Set (nearly 100% rejection) or require tiny step sizes scaling as $O(d^{-2})$ random-walk diffusion.
+
+---
+
+## 2. Hamiltonian Monte Carlo (HMC) & Symplectic Leapfrog
+
+**HMC** borrows classical Hamiltonian mechanics to glide *along* the curved contours of the Typical Set in $O(d^{1/4})$ steps by augmenting position $\mathbf{z}$ with auxiliary Gaussian momentum $\mathbf{r} \sim \mathcal{N}(\mathbf{0}, \mathbf{M})$:
+
+$$H(\mathbf{z}, \mathbf{r}) = \underbrace{-\log p(\mathbf{x}, \mathbf{z})}_{U(\mathbf{z}):\text{ Potential Energy}} + \underbrace{\frac{1}{2}\mathbf{r}^\top \mathbf{M}^{-1}\mathbf{r}}_{K(\mathbf{r}):\text{ Kinetic Energy}}$$
+
+Hamilton's equations evolve the joint state smoothly along constant-energy level sets:
+
+$$\frac{d\mathbf{z}}{dt} = \mathbf{M}^{-1}\mathbf{r}, \qquad \frac{d\mathbf{r}}{dt} = \nabla_{\mathbf{z}} \log p(\mathbf{x}, \mathbf{z})$$
+
+Notice that $\nabla_{\mathbf{z}} \log p(\mathbf{x}, \mathbf{z})$ is obtained automatically via **reverse-mode autodiff**! **NUTS (No-U-Turn Sampler)** further eliminates manual trajectory tuning by building a recursive binary tree of Leapfrog steps until the trajectory starts turning back toward its origin.
+
+<Callout type="proof" title="Why Symplectic Leapfrog Keeps Exact Posterior Invariance">
+Discretizing continuous Hamiltonian flow with Euler's method drifts off energy surfaces and violates volume conservation. Instead, the **Leapfrog integrator** alternates half-momentum and full-position updates:
+
+$$\mathbf{r}_{t+\frac{\varepsilon}{2}} = \mathbf{r}_t + \frac{\varepsilon}{2}\nabla_{\mathbf{z}}\log p(\mathbf{x}, \mathbf{z}_t), \qquad \mathbf{z}_{t+\varepsilon} = \mathbf{z}_t + \varepsilon \mathbf{M}^{-1}\mathbf{r}_{t+\frac{\varepsilon}{2}}, \qquad \mathbf{r}_{t+\varepsilon} = \mathbf{r}_{t+\frac{\varepsilon}{2}} + \frac{\varepsilon}{2}\nabla_{\mathbf{z}}\log p(\mathbf{x}, \mathbf{z}_{t+\varepsilon})$$
+
+Every update is a shear transformation whose Jacobian matrix is triangular with $1$s on the diagonal ($\det \mathbf{J} = 1$, preserving phase-space volume by **Liouville's Theorem**). Together with momentum negation making the map an involution, the **Metropolis acceptance probability** needs no intractable Jacobian correction:
+
+$$\alpha = \min\!\left(1,\; \exp\big(H(\mathbf{z}, \mathbf{r}) - H(\mathbf{z}', \mathbf{r}')\big)\right)$$
+</Callout>
+
+---
+
+## 3. Stochastic Variational Inference (SVI) & Reparameterization
+
+When $N = 10^7$ observations make full-dataset likelihood evaluations inside HMC too slow, **SVI** turns Bayesian inference into mini-batch **stochastic optimization** by maximizing the Evidence Lower Bound (**ELBO**) over a parameterized variational family $q_\phi(\mathbf{z})$ (the *guide*):
+
+$$\operatorname{ELBO}(\phi) = \mathbb{E}_{q_\phi(\mathbf{z})}\big[\log p(\mathbf{x}, \mathbf{z}) - \log q_\phi(\mathbf{z})\big] = \log p(\mathbf{x}) - D_{\mathrm{KL}}\!\big(q_\phi(\mathbf{z}) \,\|\, p(\mathbf{z} \mid \mathbf{x})\big)$$
+
+For continuous latent variables, reparameterizing $\mathbf{z} = g_\phi(\boldsymbol{\varepsilon})$ with parameter-free base noise $\boldsymbol{\varepsilon} \sim p(\boldsymbol{\varepsilon})$ moves $\phi$ inside the expectation:
+
+$$\nabla_\phi \mathbb{E}_{q_\phi(\mathbf{z})}[f(\mathbf{z})] = \mathbb{E}_{p(\boldsymbol{\varepsilon})}\big[\nabla_{\mathbf{z}} f(g_\phi(\boldsymbol{\varepsilon})) \cdot \nabla_\phi g_\phi(\boldsymbol{\varepsilon})\big]$$
+
+producing orders-of-magnitude lower gradient variance than black-box REINFORCE score-function estimators.
+
+<Callout type="pitfall" title="Neal's Funnel & Non-Centered Parameterization">
+In hierarchical Bayesian models ($z_i \sim \mathcal{N}(0, \sigma^2)$ with $\log \sigma \sim \mathcal{N}(0, 1)$), extreme curvature shifts inside the narrow "neck" of the funnel stall HMC. Rewriting $z_i = \sigma \cdot \tilde{z}_i$ with $\tilde{z}_i \sim \mathcal{N}(0, 1)$ (**non-centered parameterization**) decouples scale from location so HMC glides effortlessly across scales.
+</Callout>
+
+---
+
+## 4. Implementation: Symplectic HMC & Reparameterized SVI
+
+<CodeTabs
+	tabs={[
+		{ label: 'Symplectic HMC (NumPy)', language: 'python', filename: 'hmc_leapfrog.py', code: hmcCode },
+		{ label: 'Reparameterized SVI (PyTorch)', language: 'python', filename: 'svi_elbo.py', code: sviPyroStyleCode }
+	]}
+/>

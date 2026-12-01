@@ -1,0 +1,130 @@
+---
+title: "Symbolic Regression & Equation Discovery"
+description: "Expression tree search over complexity-accuracy Pareto fronts, Genetic Programming, Sparse Identification of Nonlinear Dynamics (SINDy), and neural/dimensional equation discovery (AI Feynman)."
+order: 7
+estimatedMinutes: 40
+difficulty: Frontier
+tags: ["Symbolic Regression", "Equation Discovery", "SINDy", "Genetic Programming", "AI Feynman", "SciML"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const sindyCode = `import numpy as np
+
+def build_poly_library(X: np.ndarray, degree: int = 2) -> tuple[np.ndarray, list[str]]:
+    """Construct candidate basis matrix Theta(X) up to quadratic interactions."""
+    n, d = X.shape
+    cols = [np.ones((n, 1))]
+    names = ["1"]
+    for i in range(d):
+        cols.append(X[:, i:i+1])
+        names.append(f"x{i}")
+    if degree >= 2:
+        for i in range(d):
+            for j in range(i, d):
+                cols.append((X[:, i] * X[:, j])[:, None])
+                names.append(f"x{i}*x{j}")
+    return np.hstack(cols), names
+
+def stlsq_sindy(Theta: np.ndarray, dX_dt: np.ndarray, threshold: float = 0.05, n_iters: int = 10) -> np.ndarray:
+    """
+    Sequential Thresholded Least Squares (Brunton et al., 2016) for SINDy.
+    Finds sparse coefficient matrix Xi such that dX/dt ~= Theta(X) @ Xi.
+    """
+    Xi = np.linalg.lstsq(Theta, dX_dt, rcond=None)[0]
+    for _ in range(n_iters):
+        small_inds = np.abs(Xi) < threshold
+        Xi[small_inds] = 0.0
+        for state_idx in range(dX_dt.shape[1]):
+            active = ~small_inds[:, state_idx]
+            if np.any(active):
+                Xi[active, state_idx] = np.linalg.lstsq(
+                    Theta[:, active], dX_dt[:, state_idx], rcond=None
+                )[0]
+    return Xi`;
+
+	const gpParetoCode = `import math
+from dataclasses import dataclass
+
+@dataclass
+class CandidateExpr:
+    formula: str
+    complexity: int
+    mse: float
+
+def extract_pareto_front(candidates: list[CandidateExpr]) -> list[CandidateExpr]:
+    """
+    Keep only non-dominated symbolic equations trading off complexity vs. MSE.
+    An expression is Pareto-optimal if no simpler formula achieves equal or lower MSE.
+    """
+    ordered = sorted(candidates, key=lambda c: (c.complexity, c.mse))
+    pareto = []
+    best_mse = math.inf
+    for cand in ordered:
+        if cand.mse < best_mse:
+            pareto.append(cand)
+            best_mse = cand.mse
+    return pareto`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Neural networks approximate unknown functions via millions of opaque weights; **Symbolic Regression** recovers compact, closed-form mathematical equations $y = f(\mathbf{x})$ directly from empirical data—balancing predictive accuracy against syntactic simplicity along a **Pareto frontier**.
+</Callout>
+
+---
+
+## 1. The Symbolic Regression Problem & Pareto Optimality
+
+Given samples $\{(\mathbf{x}_i, y_i)\}_{i=1}^N$ and a grammar of atomic operators $\mathcal{O} = \{+, -, \times, \div, \sin, \exp, \log, \dots\}$, symbolic regression searches a discrete-continuous space of **Abstract Syntax Trees (ASTs)** $f \in \mathcal{T}$ with real-valued constants $\mathbf{c} \in \mathbb{R}^m$:
+
+$$\min_{f \in \mathcal{T},\; \mathbf{c} \in \mathbb{R}^m} \; \frac{1}{N} \sum_{i=1}^N \big(y_i - f(\mathbf{x}_i; \mathbf{c})\big)^2 \quad \text{subject to minimizing tree complexity } C(f)$$
+
+Because adding arbitrarily many terms can always overfit finite data, solvers return a **Pareto front** of non-dominated expressions across complexity levels rather than a single formula. Choosing the optimal law typically selects the steepest "elbow" drop in log-MSE per unit complexity.
+
+---
+
+## 2. Genetic Programming & Hybrid Constant Optimization
+
+Classical symbolic regression (**Eureqa**, **PySR**) evolves populations of expression trees using **Genetic Programming (GP)**:
+
+1. **Initialization**: Sample random expression trees up to maximum depth.
+2. **Variation Operators**: Perform **subtree crossover** (swapping branches between high-fitness parent trees), operator **mutation** (e.g., $+$ $\to$ $\times$), and **simplification** ($x - x \to 0$).
+3. **Bilevel Optimization**: Evolutionary search excels at discrete tree topology, whereas **BFGS / Levenberg–Marquardt** tunes floating-point scalar constants $\mathbf{c}$ inside each candidate tree far faster than random mutation.
+
+---
+
+## 3. SINDy: Sparse Identification of Nonlinear Dynamics
+
+When discovering differential equations $\dot{\mathbf{x}} = \mathbf{f}(\mathbf{x})$ rather than arbitrary nested compositions, **SINDy** (Brunton et al., 2016) reformulates equation discovery as **sparse linear regression** over a pre-specified dictionary of candidate functions $\Theta(\mathbf{X})$:
+
+$$\dot{\mathbf{X}} \approx \Theta(\mathbf{X})\,\boldsymbol{\Xi}, \qquad \Theta(\mathbf{X}) = \begin{bmatrix} \mathbf{1} & \mathbf{X} & \mathbf{X}^{P_2} & \sin(\mathbf{X}) & \cdots \end{bmatrix}$$
+
+Because physical dynamics typically contain only a few active terms, SINDy seeks sparse columns in $\boldsymbol{\Xi}$ via **Sequential Thresholded Least Squares (STLSQ)** or $L_1$ relaxation:
+
+$$\hat{\boldsymbol{\xi}}_k = \arg\min_{\boldsymbol{\xi}_k} \; \frac{1}{2}\|\dot{\mathbf{X}}_{:,k} - \Theta(\mathbf{X})\boldsymbol{\xi}_k\|_2^2 + \lambda \|\boldsymbol{\xi}_k\|_0$$
+
+<Callout type="pitfall" title="Numerical Differentiation Noise in SINDy">
+Estimating $\dot{\mathbf{x}}(t)$ via naive finite differences amplifies high-frequency measurement noise. Production SINDy pipelines apply **Savitzky–Golay smoothing**, **Total Variation Regularized Differentiation**, or **weak-form integral test functions** $\int \phi(t)\dot{x}\,dt = -\int \dot{\phi}(t)x\,dt$ to avoid differentiating noisy measurements altogether.
+</Callout>
+
+---
+
+## 4. Neural-Guided Discovery & AI Feynman
+
+Exhaustive tree search grows exponentially in expression length. Modern frontier equation discovery combines **deep learning priors** with **physical invariances**:
+
+* **AI Feynman (Udrescu & Tegmark)**: Trains a fast black-box neural network $\hat{f}_\theta(\mathbf{x})$ first, then uses it as an oracle to detect **dimensional invariance** (via Buckingham $\Pi$), **translational/rotational symmetry**, and **multiplicative/additive separability** ($f(x_1, x_2) = g(x_1)h(x_2)$), recursively decomposing hard multivariate laws into easy 1D pieces.
+* **Transformer Symbolic Regression & RL**: Pre-trains sequence-to-sequence Transformers on millions of synthetic $(X, y) \to \text{prefix AST}$ pairs to propose strong symbolic skeletons in milliseconds, refined via **Monte Carlo Tree Search (MCTS)** or **risk-seeking Policy Gradients** maximizing top-quantile $R^2$.
+
+---
+
+## 5. Implementation: SINDy & Pareto Extraction
+
+<CodeTabs
+	tabs={[
+		{ label: 'SINDy STLSQ (NumPy)', language: 'python', filename: 'sindy_stlsq.py', code: sindyCode },
+		{ label: 'Pareto Frontier Selection', language: 'python', filename: 'pareto_front.py', code: gpParetoCode }
+	]}
+/>

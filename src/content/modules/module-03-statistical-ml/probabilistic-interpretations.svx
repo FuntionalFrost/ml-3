@@ -1,44 +1,150 @@
 ---
 title: "Probabilistic OLS & Logistic Regression"
-description: "Deriving OLS under Gaussian noise and Logistic Regression under Bernoulli likelihood."
-order: 1
-estimatedMinutes: 30
+description: "Deriving Linear Regression (OLS) under Gaussian noise, Ridge/Lasso MAP equivalence, Logistic Regression under Bernoulli likelihood, IRLS Newton steps, and multi-class Softmax."
+order: 3
+estimatedMinutes: 45
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["Linear Regression", "OLS", "Logistic Regression", "Maximum Likelihood", "IRLS", "GLM"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import RegressionOptimizerVisualizer from '#lib/components/widgets/RegressionOptimizerVisualizer.svelte';
 	import LogisticOutlierVisualizer from '#lib/components/widgets/LogisticOutlierVisualizer.svelte';
+
+	const olsLogisticNumpyCode = `import numpy as np
+
+def fit_ols_svd(X: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """
+    Numerically stable OLS via Thin SVD (avoids squaring condition number of X^T X).
+    X should already include a bias column of 1s if an intercept is desired.
+    """
+    U, s, Vt = np.linalg.svd(X, full_matrices=False)
+    # Truncate singular values below machine precision threshold
+    tol = np.finfo(float).eps * max(X.shape) * s[0]
+    s_inv = np.where(s > tol, 1.0 / s, 0.0)
+    return Vt.T @ (s_inv * (U.T @ y))
+
+def fit_logistic_irls(X: np.ndarray, y: np.ndarray, n_iters: int = 15, l2: float = 1e-4) -> np.ndarray:
+    """
+    Fit L2-regularized Logistic Regression via Newton-Raphson / IRLS.
+    Converges quadratically (typically < 10 iterations vs. hundreds for SGD).
+    """
+    w = np.zeros(X.shape[1])
+    I = np.eye(X.shape[1])
+    for _ in range(n_iters):
+        z = X @ w
+        p = 1.0 / (1.0 + np.exp(-np.clip(z, -30, 30)))
+        # Gradient of negative log-likelihood + L2 penalty
+        grad = X.T @ (p - y) + l2 * w
+        # Exact PSD Hessian: H = X^T W X + l2 * I, where W_ii = p_i (1 - p_i)
+        W = p * (1.0 - p)
+        H = (X.T * W) @ X + l2 * I
+        w -= np.linalg.solve(H, grad)
+    return w`;
+
+	const sklearnCode = `from sklearn.linear_model import Ridge, LogisticRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+# Linear Regression with L2 Ridge (equivalent to zero-mean Gaussian prior on weights)
+linear_pipe = make_pipeline(
+    StandardScaler(),
+    Ridge(alpha=1.0, solver="svd")
+)
+
+# Logistic Regression using L-BFGS quasi-Newton optimization over cross-entropy
+logistic_pipe = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(C=1.0, penalty="l2", solver="lbfgs", max_iter=500)
+)`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of probabilistic ols & logistic regression.
+Rather than viewing **Linear Regression** and **Logistic Regression** as ad-hoc loss functions, derive both from a unified probabilistic framework—**Generalized Linear Models (GLMs)**—showing exactly how Gaussian noise yields Ordinary Least Squares (OLS), Bernoulli likelihood yields Binary Cross-Entropy, and second-order curvature accelerates optimization.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Linear Regression from Gaussian Maximum Likelihood
 
-$$y_i = \mathbf{w}^T x_i + \epsilon_i, \quad \epsilon_i \sim \mathcal{N}(0, \sigma^2) \implies P(y_i \mid x_i; \mathbf{w}) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left( -\frac{(y_i - \mathbf{w}^T x_i)^2}{2\sigma^2} \right)$$
+Consider a continuous target modeled as an affine function of features $\mathbf{x}_i \in \mathbb{R}^d$ corrupted by i.i.d. zero-mean Gaussian noise:
 
-## 2. Derivation of Ordinary Least Squares from Maximum Likelihood
+$$y_i = \mathbf{w}^T \mathbf{x}_i + \epsilon_i, \qquad \epsilon_i \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, \sigma^2)$$
 
-Minimizing squared errors is not an arbitrary heuristic: it is the exact maximum likelihood estimator when observation errors follow an independent Gaussian distribution.
+Equivalently, the conditional target distribution is $y_i \mid \mathbf{x}_i; \mathbf{w} \sim \mathcal{N}(\mathbf{w}^T \mathbf{x}_i, \sigma^2)$ with density:
 
-## 3. Logistic Regression as Generalized Linear Model
+$$P(y_i \mid \mathbf{x}_i; \mathbf{w}, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left( -\frac{(y_i - \mathbf{w}^T \mathbf{x}_i)^2}{2\sigma^2} \right)$$
 
-Under a Bernoulli likelihood $y_i \in \{0, 1\}$, the canonical logit link function yields the logistic sigmoid $\sigma(\mathbf{w}^T x_i)$, maximizing the binary cross-entropy objective.
+<Callout type="proof" title="Derivation: Gaussian MLE ≡ Ordinary Least Squares & Normal Equations">
+Taking the negative log-likelihood over a dataset $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$:
 
+$$-\ell(\mathbf{w}) = -\sum_{i=1}^N \log P(y_i \mid \mathbf{x}_i; \mathbf{w}, \sigma^2) = \frac{N}{2}\log(2\pi\sigma^2) + \frac{1}{2\sigma^2}\sum_{i=1}^N (y_i - \mathbf{w}^T \mathbf{x}_i)^2$$
 
-## 4. Interactive Simulators: Optimization &amp; Outlier Robustness
+Since $\sigma^2 > 0$ is constant with respect to $\mathbf{w}$, maximizing likelihood is **identical** to minimizing the residual sum of squares $\mathcal{L}_{\text{OLS}}(\mathbf{w}) = \frac{1}{2}\|\mathbf{X}\mathbf{w} - \mathbf{y}\|_2^2$. Taking the gradient and setting it to zero yields the **Normal Equations**:
+
+$$\nabla_{\mathbf{w}} \mathcal{L}_{\text{OLS}} = \mathbf{X}^T (\mathbf{X}\mathbf{w} - \mathbf{y}) = \mathbf{0} \implies \hat{\mathbf{w}}_{\text{OLS}} = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{y}$$
+
+Because the Hessian $\mathbf{H} = \mathbf{X}^T\mathbf{X} \succeq 0$ is positive semi-definite everywhere, any solution to the Normal Equations is a **global minimum**. Furthermore, by the **Gauss–Markov Theorem**, $\hat{\mathbf{w}}_{\text{OLS}}$ has the minimum variance among all linear unbiased estimators (BLUE) whenever errors are homoscedastic and uncorrelated.
+</Callout>
+
+<Callout type="pitfall" title="Numerical Conditioning: Never Invert X^T X Directly">
+Forming $\mathbf{X}^T\mathbf{X}$ **squares** the condition number of the design matrix: $\kappa(\mathbf{X}^T\mathbf{X}) = \kappa(\mathbf{X})^2$. When features are strongly correlated, solving Normal Equations in `float64` loses twice as many digits of precision as needed. Production solvers factorize $\mathbf{X} = \mathbf{Q}\mathbf{R}$ or use thin SVD $\mathbf{X} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$ (`np.linalg.lstsq`) directly on $\mathbf{X}$.
+</Callout>
+
+---
+
+## 2. Regularized Linear Regression as MAP Estimation
+
+Placing a prior distribution over weights $\mathbf{w}$ turns Maximum Likelihood into Maximum A Posteriori (**MAP**) estimation:
+
+* **Isotropic Gaussian Prior** $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \tau^2 \mathbf{I})$ adds $-\log P(\mathbf{w}) = \frac{1}{2\tau^2}\|\mathbf{w}\|_2^2$, producing **Ridge ($L_2$) Regression** with closed-form solution $\hat{\mathbf{w}}_{\text{Ridge}} = (\mathbf{X}^T\mathbf{X} + \lambda \mathbf{I})^{-1}\mathbf{X}^T\mathbf{y}$ where $\lambda = \sigma^2 / \tau^2$. Adding $\lambda \mathbf{I}$ guarantees invertibility even when $d > N$.
+* **Factorized Laplace Prior** $P(w_j) \propto \exp(-|w_j|/b)$ produces **Lasso ($L_1$) Regression**, whose sharp diamond level sets promote exact feature sparsity.
+
+---
+
+## 3. Logistic Regression as a Bernoulli GLM
+
+For binary classification $y_i \in \{0, 1\}$, Gaussian noise is misspecified: predicted probabilities must stay in $(0, 1)$, and misclassified outliers should not dominate with quadratic leverage. Instead, model the label as Bernoulli:
+
+$$P(y_i \mid \mathbf{x}_i; \mathbf{w}) = \hat{p}_i^{y_i} (1 - \hat{p}_i)^{1 - y_i}, \qquad \hat{p}_i = \sigma(\mathbf{w}^T\mathbf{x}_i) = \frac{1}{1 + e^{-\mathbf{w}^T\mathbf{x}_i}}$$
+
+Notice that the **logit** $\log \frac{\hat{p}_i}{1 - \hat{p}_i} = \mathbf{w}^T\mathbf{x}_i$ models log-odds linearly—making Logistic Regression a **linear classifier** in feature space with hyperplane boundary $\mathbf{w}^T\mathbf{x} = 0$.
+
+<Callout type="proof" title="Gradient, Convexity & Newton-Raphson (IRLS)">
+Minimizing the negative Bernoulli log-likelihood gives **Binary Cross-Entropy**:
+
+$$\mathcal{L}_{\text{BCE}}(\mathbf{w}) = -\sum_{i=1}^N \Big[ y_i \log \hat{p}_i + (1 - y_i)\log(1 - \hat{p}_i) \Big]$$
+
+Using the identity $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, the gradient and Hessian simplify remarkably cleanly:
+
+$$\nabla_{\mathbf{w}} \mathcal{L}_{\text{BCE}} = \mathbf{X}^T(\hat{\mathbf{p}} - \mathbf{y}), \qquad \mathbf{H}(\mathbf{w}) = \mathbf{X}^T \mathbf{W} \mathbf{X}$$
+
+where $\mathbf{W} = \operatorname{diag}\big(\hat{p}_1(1-\hat{p}_1), \dots, \hat{p}_N(1-\hat{p}_N)\big) \succeq 0$. Thus $\mathcal{L}_{\text{BCE}}$ is **strictly convex** (when regularized or non-separable), and Newton's update $\mathbf{w}_{t+1} = \mathbf{w}_t - \mathbf{H}^{-1}\nabla\mathcal{L}$ reduces to **Iteratively Reweighted Least Squares (IRLS)** converging in a handful of steps.
+</Callout>
+
+For $K > 2$ mutually exclusive classes, the Bernoulli likelihood generalizes to a **Categorical** distribution parameterized by the **Softmax** function:
+
+$$P(y = k \mid \mathbf{x}; \mathbf{W}) = \frac{\exp(\mathbf{w}_k^T \mathbf{x})}{\sum_{j=1}^K \exp(\mathbf{w}_j^T \mathbf{x})}$$
+
+---
+
+## 4. Implementation: SVD Linear Regression & Newton IRLS
+
+<CodeTabs
+	tabs={[
+		{ label: 'NumPy (SVD + IRLS)', language: 'python', filename: 'glm_from_scratch.py', code: olsLogisticNumpyCode },
+		{ label: 'Scikit-Learn Pipeline', language: 'python', filename: 'glm_sklearn.py', code: sklearnCode }
+	]}
+/>
+
+---
+
+## 5. Interactive Simulators: Optimization &amp; Outlier Robustness
+
+Compare iterative gradient descent against closed-form OLS on the left, then drag an extreme outlier in the classification simulator to see why **squared loss breaks** where **sigmoid cross-entropy stays calibrated**.
 
 <RegressionOptimizerVisualizer />
 
 <LogisticOutlierVisualizer />
-
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>

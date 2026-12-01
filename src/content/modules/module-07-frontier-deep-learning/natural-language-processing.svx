@@ -1,0 +1,139 @@
+---
+title: "Natural Language Processing: Classical to Modern Pipelines"
+description: "Statistical n-gram language models, TF-IDF & BM25 lexical retrieval, Word2Vec/GloVe static embeddings, sequence labeling (CRFs/BiLSTMs), and the transition to contextual Transformers."
+order: 1
+estimatedMinutes: 45
+difficulty: Intermediate
+tags: ["NLP", "Natural Language Processing", "TF-IDF", "BM25", "Word2Vec", "N-Grams", "Embeddings"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const tfidfBm25Code = `import math
+from collections import Counter
+
+def compute_bm25_scores(corpus: list[list[str]], query: list[str], k1: float = 1.5, b: float = 0.75) -> list[float]:
+    """
+    Okapi BM25 lexical relevance scoring over tokenized documents.
+    Handles term-frequency saturation (k1) and document-length normalization (b).
+    """
+    N = len(corpus)
+    avgdl = sum(len(doc) for doc in corpus) / max(1, N)
+    df = Counter(term for doc in corpus for term in set(doc))
+
+    scores = []
+    for doc in corpus:
+        tf = Counter(doc)
+        dl = len(doc)
+        score = 0.0
+        for q in query:
+            if q not in tf:
+                continue
+            idf = math.log((N - df[q] + 0.5) / (df[q] + 0.5) + 1.0)
+            freq = tf[q]
+            denom = freq + k1 * (1.0 - b + b * (dl / avgdl))
+            score += idf * (freq * (k1 + 1.0)) / denom
+        scores.append(score)
+    return scores`;
+
+	const word2vecLossCode = `import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class SkipGramNegativeSampling(nn.Module):
+    """
+    Word2Vec Skip-Gram with Negative Sampling (Mikolov et al., 2013).
+    Avoids O(|V|) softmax denominator by distinguishing true pairs from k noise draws.
+    """
+    def __init__(self, vocab_size: int, embed_dim: int):
+        super().__init__()
+        self.center_emb = nn.Embedding(vocab_size, embed_dim)
+        self.context_emb = nn.Embedding(vocab_size, embed_dim)
+
+    def forward(self, center_id: torch.Tensor, pos_ctx: torch.Tensor, neg_ctx: torch.Tensor) -> torch.Tensor:
+        # center_id: (B,), pos_ctx: (B,), neg_ctx: (B, K)
+        u = self.center_emb(center_id)                  # (B, D)
+        v_pos = self.context_emb(pos_ctx)               # (B, D)
+        v_neg = self.context_emb(neg_ctx)               # (B, K, D)
+
+        pos_score = (u * v_pos).sum(dim=-1)             # (B,)
+        neg_score = torch.bmm(v_neg, u.unsqueeze(-1)).squeeze(-1)  # (B, K)
+
+        # Maximize log sigmoid(u^T v_pos) + sum_k log sigmoid(-u^T v_neg)
+        loss = -F.logsigmoid(pos_score).mean() - F.logsigmoid(-neg_score).sum(dim=-1).mean()
+        return loss`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Trace the full intellectual arc of **Natural Language Processing (NLP)**: from discrete count statistics (**n-grams, TF-IDF, BM25**) and distributional static embeddings (**Word2Vec, GloVe**) to classical sequence taggers (**CRFs**) and why **contextual attention** finally overcame polysemy and long-range syntax.
+</Callout>
+
+---
+
+## 1. Discrete Text Representations & Lexical Retrieval
+
+Before neural networks, NLP systems represented documents as high-dimensional sparse vectors in $\mathbb{R}^{|\mathcal{V}|}$ over vocabulary $\mathcal{V}$:
+
+* **Bag-of-Words (BoW)** ignores token order, mapping a document $d$ to raw counts $\text{tf}(t, d)$.
+* **TF-IDF** down-weights ubiquitous stopwords by scaling term frequency with inverse document frequency across $N$ documents:
+  $$\operatorname{tfidf}(t, d) = \operatorname{tf}(t, d) \cdot \log\left(\frac{N}{\operatorname{df}(t) + 1}\right)$$
+* **Okapi BM25** improves upon raw TF-IDF with saturating term counts ($k_1$) and document-length normalization ($b$), remaining a dominant sparse retriever in modern hybrid **RAG** systems:
+  $$\operatorname{BM25}(q, d) = \sum_{t \in q} \operatorname{IDF}(t) \cdot \frac{f(t, d)(k_1 + 1)}{f(t, d) + k_1\left(1 - b + b \cdot \frac{|d|}{\text{avgdl}}\right)}$$
+
+---
+
+## 2. Statistical N-Gram Language Models & Perplexity
+
+An $n$-gram language model approximates the autoregressive chain rule via an $(n-1)$-order Markov assumption:
+
+$$P(w_1, \dots, w_T) \approx \prod_{t=1}^T P(w_t \mid w_{t-n+1}, \dots, w_{t-1})$$
+
+Because unseen $n$-grams occur frequently even in large corpora (Zipf's Law), raw maximum-likelihood ratios assign $P = 0$ and infinite cross-entropy unless corrected by **Laplace smoothing**, **interpolated Kneser–Ney smoothing**, or subword backoff. Model quality is measured by **Perplexity (PPL)**—the exponentiated cross-entropy per token (effective branching factor):
+
+$$\operatorname{PPL}(W) = \exp\left( -\frac{1}{T} \sum_{t=1}^T \log P(w_t \mid w_{<t}) \right)$$
+
+---
+
+## 3. Distributional Semantics: Word2Vec & GloVe
+
+Sparse one-hot vectors treat `"king"` and `"monarch"` as orthogonal. Guided by the **Distributional Hypothesis** (*"you shall know a word by the company it keeps"*), dense embedding methods map words to low-dimensional vectors $\mathbf{u}_w \in \mathbb{R}^d$ ($d \approx 100\text{–}300$):
+
+* **Skip-Gram with Negative Sampling (SGNS)** predicts surrounding context words from a center word $w_c$. Instead of normalizing a costly $|\mathcal{V}|$-way softmax, SGNS optimizes a binary logistic objective distinguishing observed context pairs $(w_c, w_o)$ from $K$ noise samples drawn from $P_n(w) \propto U(w)^{3/4}$:
+  $$\mathcal{L}_{\text{SGNS}} = -\log \sigma(\mathbf{v}_{w_o}^T \mathbf{u}_{w_c}) - \sum_{k=1}^K \mathbb{E}_{w_k \sim P_n}\big[\log \sigma(-\mathbf{v}_{w_k}^T \mathbf{u}_{w_c})\big]$$
+* **GloVe** directly factorizes the log co-occurrence matrix $\log X_{ij}$ via weighted least squares:
+  $$\mathcal{L}_{\text{GloVe}} = \sum_{i,j=1}^{|\mathcal{V}|} f(X_{ij})\left(\mathbf{u}_i^T \mathbf{v}_j + b_i + \tilde{b}_j - \log X_{ij}\right)^2$$
+
+<Callout type="proof" title="Implicit Factorization: SGNS ≡ Shifted Pointwise Mutual Information">
+Levy & Goldberg (2014) showed that at the unconstrained optimum, the Skip-Gram Negative Sampling dot product recovers the **shifted Pointwise Mutual Information (PMI)** of word co-occurrences:
+
+$$\mathbf{u}_w^T \mathbf{v}_c = \operatorname{PMI}(w, c) - \log K = \log \frac{P(w, c)}{P(w)P(c)} - \log K$$
+
+This bridges classical count-based co-occurrence statistics and neural word embeddings under one matrix-factorization geometry.
+</Callout>
+
+---
+
+## 4. Classical Sequence Tagging & The Contextual Limit
+
+Structured NLP tasks like **Part-of-Speech (POS) tagging** and **Named Entity Recognition (NER)** require enforcing transition constraints across adjacent labels (e.g., `I-ORG` cannot follow `B-PER`). **Linear-Chain Conditional Random Fields (CRFs)** model the full label sequence $\mathbf{y} = (y_1, \dots, y_T)$ globally:
+
+$$P(\mathbf{y} \mid \mathbf{x}) = \frac{1}{Z(\mathbf{x})} \exp\left(\sum_{t=1}^T \psi_{\text{emit}}(y_t, \mathbf{x}) + \sum_{t=2}^T \psi_{\text{trans}}(y_{t-1}, y_t)\right)$$
+
+often stacked atop a bidirectional LSTM (**BiLSTM-CRF**) and decoded via the exact **Viterbi** dynamic program.
+
+<Callout type="pitfall" title="Why Static Embeddings Hit a Wall: Polysemy">
+Word2Vec assigns `"bank"` a single fixed vector whether the sentence reads *"river bank"* or *"bank account"*. Resolving contextual polysemy and long-distance coreference required replacing fixed embedding lookups with **dynamic contextualized representations**—culminating in **Self-Attention Transformers** (covered next in Self-Attention & Pre-Training).
+</Callout>
+
+---
+
+## 5. Implementation: BM25 & Skip-Gram Negative Sampling
+
+<CodeTabs
+	tabs={[
+		{ label: 'BM25 Retriever (Python)', language: 'python', filename: 'bm25.py', code: tfidfBm25Code },
+		{ label: 'Word2Vec SGNS (PyTorch)', language: 'python', filename: 'word2vec_sgns.py', code: word2vecLossCode }
+	]}
+/>

@@ -11,12 +11,12 @@ import {
 } from '../src/lib/data/curriculum';
 
 describe('Curriculum Data Integrity', () => {
-	it('contains 9 modules and 31 lessons', () => {
+	it('contains 9 modules and 37 lessons', () => {
 		const stats = getCurriculumStats();
 		expect(stats.totalModules).toBe(9);
-		expect(stats.totalLessons).toBe(31);
+		expect(stats.totalLessons).toBe(37);
 		expect(CURRICULUM_MODULES).toHaveLength(9);
-		expect(getAllLessons()).toHaveLength(31);
+		expect(getAllLessons()).toHaveLength(37);
 	});
 
 	it('has a matching .svx file on disk for every registered lesson', () => {

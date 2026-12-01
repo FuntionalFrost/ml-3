@@ -1,0 +1,138 @@
+---
+title: "Dimensional Analysis & Scale-Invariant ML"
+description: "Buckingham Pi theorem, dimensional matrix null-spaces, dimensionless numbers in physics, unit-scaling failure modes, and Pi-Net equivariant neural architectures."
+order: 6
+estimatedMinutes: 35
+difficulty: Advanced
+tags: ["Dimensional Analysis", "Buckingham Pi", "SciML", "Scale Invariance", "Physics ML"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const buckinghamCode = `import numpy as np
+
+def discover_pi_groups(dim_matrix: np.ndarray) -> np.ndarray:
+    """
+    Compute dimensionless Buckingham Pi exponent vectors from the null space
+    of the dimensional matrix D (shape: [num_base_dims, num_variables]).
+    Example: Variables = [Force F, density rho, velocity v, length L, viscosity mu]
+             Base dims = [M, L, T]
+    """
+    U, s, Vt = np.linalg.svd(dim_matrix, full_matrices=True)
+    rank = int(np.sum(s > 1e-10))
+    # Last (n - rank) right-singular vectors span ker(D)
+    null_space = Vt[rank:, :]
+    return null_space
+
+# Base dimensions rows: [Mass M, Length L, Time T]
+# Columns:              [  F,  rho,   v,   L,  mu]
+D = np.array([
+    [ 1,  1,  0,  0,  1],   # M
+    [ 1, -3,  1,  1, -1],   # L
+    [-2,  0, -1,  0, -1],   # T
+], dtype=float)
+
+pi_exponents = discover_pi_groups(D)
+print("Dimensionless basis shape:", pi_exponents.shape)  # (2, 5) -> 2 independent Pi groups!`;
+
+	const piNetCode = `import torch
+import torch.nn as nn
+
+class BuckinghamPiNet(nn.Module):
+    """
+    Dimensionally consistent surrogate model:
+      1. Projects raw dimensional inputs x > 0 into log-space: log(x)
+      2. Forms exact dimensionless groups: log(Pi) = K @ log(x), where D @ K.T == 0
+      3. Evaluates an MLP strictly on invariant dimensionless inputs Pi
+    """
+    def __init__(self, pi_matrix: torch.Tensor, hidden_dim: int = 64):
+        super().__init__()
+        # pi_matrix: (p, n_vars) spanning ker(D)
+        self.register_buffer("pi_matrix", pi_matrix)
+        p = pi_matrix.shape[0]
+        self.mlp = nn.Sequential(
+            nn.Linear(p, hidden_dim), nn.SiLU(),
+            nn.Linear(hidden_dim, hidden_dim), nn.SiLU(),
+            nn.Linear(hidden_dim, 1)
+        )
+
+    def forward(self, x_pos: torch.Tensor) -> torch.Tensor:
+        # Compute Pi_j = prod_i x_i^{K_{j,i}} = exp(log(x) @ K^T)
+        log_pi = torch.log(x_pos) @ self.pi_matrix.T
+        pi_features = torch.exp(log_pi)
+        return self.mlp(pi_features)`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Physical laws cannot depend on whether engineers measure length in meters or inches. **Dimensional Analysis** formalizes unit-scaling symmetry via the **Buckingham $\Pi$ Theorem**, shrinking hypothesis dimension before learning begins and guaranteeing exact out-of-distribution generalization across scales.
+</Callout>
+
+---
+
+## 1. Dimensional Homogeneity & The Dimensional Matrix
+
+Every physical quantity $q_i$ carries dimensions expressed as a monomial over $r$ independent fundamental units (e.g., Mass $M$, Length $L$, Time $T$, Temperature $\Theta$):
+
+$$[q_i] = M^{d_{1i}} L^{d_{2i}} T^{d_{3i}} \cdots$$
+
+Collecting these exponents across $n$ physical variables $(q_1, \dots, q_n)$ forms the **dimensional matrix** $\mathbf{D} \in \mathbb{R}^{r \times n}$. Under a positive rescaling of the base units $(\alpha_1, \dots, \alpha_r) \in \mathbb{R}_+^r$, each variable transforms multiplicatively:
+
+$$q_i \mapsto \left(\prod_{j=1}^r \alpha_j^{D_{ji}}\right) q_i$$
+
+Any physically meaningful relation $f(q_1, \dots, q_n) = 0$ must satisfy **dimensional homogeneity**: rescaling the measurement units leaves the equation unchanged.
+
+---
+
+## 2. The Buckingham $\Pi$ Theorem
+
+<Callout type="proof" title="Theorem: Dimensionless Reduction via Null Space of D">
+Let a physically valid relationship $f(q_1, \dots, q_n) = 0$ involve $n$ positive variables with dimensional matrix $\mathbf{D} \in \mathbb{R}^{r \times n}$ of rank $k = \operatorname{rank}(\mathbf{D})$.
+
+By linear algebra (the **Rank–Nullity Theorem**), the null space $\ker(\mathbf{D})$ has dimension $p = n - k$. Letting $\{\mathbf{k}_1, \dots, \mathbf{k}_p\} \subset \mathbb{R}^n$ be a basis for $\ker(\mathbf{D})$ ($\mathbf{D}\mathbf{k}_m = \mathbf{0}$), define $p$ **dimensionless monomials**:
+
+$$\Pi_m = \prod_{i=1}^n q_i^{k_{m,i}}, \qquad m = 1, \dots, p$$
+
+Because $\mathbf{D}\mathbf{k}_m = \mathbf{0}$, every $\Pi_m$ is **strictly invariant** under arbitrary unit rescalings $\alpha_j > 0$. Consequently, the original $n$-variable relation collapses without loss of generality to an equation solely over $p = n - k$ dimensionless groups:
+
+$$\Phi(\Pi_1, \Pi_2, \dots, \Pi_{n-k}) = 0$$
+</Callout>
+
+### Classic Dimensionless Groups
+
+For steady incompressible fluid drag $F_D = f(\rho, v, L, \mu)$ ($n = 5$ variables, $r = 3$ base dimensions $[M, L, T]$, rank $k = 3$), the null space yields $p = 5 - 3 = 2$ dimensionless numbers—reducing a 4D regression problem to a **1D curve**:
+
+$$\Pi_1 = \frac{F_D}{\rho v^2 L^2} \quad (\text{Drag Coefficient } C_D), \qquad \Pi_2 = \frac{\rho v L}{\mu} \quad (\text{Reynolds Number } \mathrm{Re})$$
+
+---
+
+## 3. Why Standard ML Fails Under Scale Shifts
+
+If you train a standard MLP directly on raw dimensional inputs $(\rho, v, L, \mu)$ collected in a wind tunnel ($L \in [0.1, 0.5]\text{ m}$) and evaluate it on a full-scale aircraft ($L = 50\text{ m}$), the network fails catastrophically—even if the underlying **Reynolds number $\mathrm{Re}$** matches the training regime!
+
+<Callout type="pitfall" title="Dimensionally Inconsistent Losses & Normalization Traps">
+1. **StandardScaler $\neq$ Dimensional Analysis**: Z-scoring features with dataset $\mu, \sigma$ is merely affine shifting—it does **not** enforce multiplicative group symmetry $\mathbf{x} \mapsto \boldsymbol{\alpha}^{\mathbf{D}}\mathbf{x}$.
+2. **Mixed-Unit Regularization**: Applying $L_2$ weight decay $\|\mathbf{w}\|_2^2$ directly to weights multiplying heterogeneous units (meters vs. milliseconds) makes the penalty dependent on arbitrary unit choices unless features are first nondimensionalized.
+3. **PINN PDE Residuals**: Always nondimensionalize governing PDEs before computing Physics-Informed Neural Network residuals; otherwise terms differing by $10^8$ in magnitude stall gradient descent.
+</Callout>
+
+---
+
+## 4. Dimensionally Equivariant Neural Architectures ($\Pi$-Nets)
+
+To bake unit-scale invariance directly into deep learning models:
+
+1. **Automated $\Pi$-Layer**: Parameterize (or extract via SVD of $\mathbf{D}$) the null-space matrix $\mathbf{K} \in \mathbb{R}^{p \times n}$, compute $\log \boldsymbol{\Pi} = \mathbf{K}\log \mathbf{x}$, and feed $\boldsymbol{\Pi} = \exp(\mathbf{K}\log \mathbf{x})$ into the neural backbone.
+2. **Dimensionless Output Reconstruction**: Predict a dimensionless target $\Pi_0 = \hat{\Phi}(\Pi_1, \dots, \Pi_p)$ and multiply by the matching dimensional scale factor (e.g., $\hat{F}_D = \rho v^2 L^2 \cdot \hat{\Phi}(\mathrm{Re})$) so outputs transform **equivariantly** when units change.
+
+---
+
+## 5. Implementation: Automatic $\Pi$-Group Discovery & $\Pi$-Net
+
+<CodeTabs
+	tabs={[
+		{ label: 'SVD Null-Space (NumPy)', language: 'python', filename: 'buckingham_svd.py', code: buckinghamCode },
+		{ label: 'Equivariant Pi-Net (PyTorch)', language: 'python', filename: 'pi_net.py', code: piNetCode }
+	]}
+/>

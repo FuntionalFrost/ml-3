@@ -134,11 +134,22 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				moduleSlug: 'module-03-statistical-ml',
 				title: 'Probabilistic OLS & Logistic Regression',
 				description:
-					'Deriving OLS under Gaussian noise and Logistic Regression under Bernoulli likelihood.',
+					'Deriving Linear Regression (OLS) under Gaussian noise, Ridge/Lasso MAP priors, Logistic Regression under Bernoulli likelihood, and IRLS Newton steps.',
 				order: 3,
-				estimatedMinutes: 30,
+				estimatedMinutes: 45,
 				difficulty: 'Intermediate',
-				tags: ['OLS', 'Logistic Regression', 'Maximum Likelihood']
+				tags: ['Linear Regression', 'OLS', 'Logistic Regression', 'Maximum Likelihood', 'IRLS']
+			},
+			{
+				slug: 'probabilistic-programming',
+				moduleSlug: 'module-03-statistical-ml',
+				title: 'Probabilistic Programming: MCMC, HMC & SVI',
+				description:
+					'Declarative generative DAGs, concentration of measure in the Typical Set, Hamiltonian Monte Carlo (HMC / NUTS) leapfrog integrators, and Stochastic Variational Inference.',
+				order: 4,
+				estimatedMinutes: 45,
+				difficulty: 'Advanced',
+				tags: ['Probabilistic Programming', 'MCMC', 'HMC', 'NUTS', 'SVI', 'Bayesian']
 			}
 		]
 	},
@@ -202,11 +213,11 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				moduleSlug: 'module-05-unsupervised-learning',
 				title: 'Clustering: K-Means++, Hierarchical & Density',
 				description:
-					'Voronoi tessellation, K-Means++ convergence proofs, Ward agglomeration, and DBSCAN/HDBSCAN.',
+					"Lloyd's algorithm convergence proof, K-Means++ seeding, Silhouette validation, Ward agglomeration, and DBSCAN/HDBSCAN.",
 				order: 1,
-				estimatedMinutes: 35,
+				estimatedMinutes: 40,
 				difficulty: 'Intermediate',
-				tags: ['K-Means++', 'DBSCAN', 'HDBSCAN']
+				tags: ['K-Means', 'K-Means++', 'DBSCAN', 'HDBSCAN', 'Hierarchical Clustering']
 			},
 			{
 				slug: 'manifold-learning-projections',
@@ -288,12 +299,23 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 		accentColor: 'purple',
 		lessons: [
 			{
+				slug: 'natural-language-processing',
+				moduleSlug: 'module-07-frontier-deep-learning',
+				title: 'Natural Language Processing: Classical to Modern Pipelines',
+				description:
+					'Statistical n-gram language models, TF-IDF & BM25 lexical retrieval, Word2Vec/GloVe static embeddings, CRFs, and the transition to Transformers.',
+				order: 1,
+				estimatedMinutes: 45,
+				difficulty: 'Intermediate',
+				tags: ['NLP', 'Natural Language Processing', 'TF-IDF', 'BM25', 'Word2Vec', 'N-Grams']
+			},
+			{
 				slug: 'self-attention-kv-cache',
 				moduleSlug: 'module-07-frontier-deep-learning',
 				title: 'Self-Attention & KV-Cache Dynamics',
 				description:
 					'Scaled Dot-Product attention, RoPE Givens rotations, FlashAttention memory kinematics, and inference KV-caching.',
-				order: 1,
+				order: 2,
 				estimatedMinutes: 50,
 				difficulty: 'Frontier',
 				tags: ['Transformers', 'KV-Cache', 'RoPE', 'Interactive Visualizer', 'Mathematical Proof'],
@@ -305,7 +327,7 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				title: 'LLM Pre-Training, Tokenization & Scaling Laws',
 				description:
 					'Byte-Pair Encoding (BPE), causal next-token prediction, context window extrapolation, Chinchilla compute-optimal scaling laws, and 3D parallelism.',
-				order: 2,
+				order: 3,
 				estimatedMinutes: 45,
 				difficulty: 'Frontier',
 				tags: ['Pre-Training', 'Tokenization', 'BPE', 'Scaling Laws', 'Context Window']
@@ -316,7 +338,7 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				title: 'Efficient Architectures: MoE & State-Space Models',
 				description:
 					'Sparse Mixture of Experts (MoE routing, auxiliary loss) and Linear Attention / State-Space Models (Mamba).',
-				order: 3,
+				order: 4,
 				estimatedMinutes: 40,
 				difficulty: 'Frontier',
 				tags: ['MoE', 'Mamba', 'State-Space Models']
@@ -327,7 +349,7 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				title: 'Generative Models: Latent Diffusion & Flow Matching',
 				description:
 					'DDPM forward/reverse stochastic differential equations, classifier-free guidance, and Rectified Flow matching.',
-				order: 4,
+				order: 5,
 				estimatedMinutes: 45,
 				difficulty: 'Frontier',
 				tags: ['Diffusion', 'DDPM', 'Flow Matching']
@@ -338,10 +360,38 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				title: 'Model Adaptation: LoRA, QLoRA & Quantization',
 				description:
 					'Low-Rank Adaptation matrix factorization, NF4 numeric formats, AWQ activation preservation, and GGUF.',
-				order: 5,
+				order: 6,
 				estimatedMinutes: 35,
 				difficulty: 'Frontier',
 				tags: ['LoRA', 'QLoRA', 'Quantization', 'AWQ']
+			},
+			{
+				slug: 'vision-multimodal-models',
+				moduleSlug: 'module-07-frontier-deep-learning',
+				title: 'Vision & Multimodal Models: ViT, CLIP, SigLIP & VLMs',
+				description:
+					'Vision Transformer patchification, 2D positional encodings, DINOv2 self-distillation, CLIP InfoNCE vs. SigLIP, and LLaVA-style VLMs.',
+				order: 7,
+				estimatedMinutes: 45,
+				difficulty: 'Frontier',
+				tags: ['Vision Models', 'ViT', 'CLIP', 'SigLIP', 'Multimodal', 'VLM']
+			},
+			{
+				slug: 'instruction-tuning-tool-calling',
+				moduleSlug: 'module-07-frontier-deep-learning',
+				title: 'Instruction Tuning, Constrained Decoding & Tool Calling',
+				description:
+					'Supervised Fine-Tuning (SFT) assistant-only loss masking, sequence packing, function/tool calling loops, and FSM grammar-constrained JSON decoding.',
+				order: 8,
+				estimatedMinutes: 40,
+				difficulty: 'Frontier',
+				tags: [
+					'Instruction Tuning',
+					'SFT',
+					'Tool Calling',
+					'Structured Outputs',
+					'Constrained Decoding'
+				]
 			}
 		]
 	},
@@ -455,6 +505,34 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				estimatedMinutes: 50,
 				difficulty: 'Frontier',
 				tags: ['Lean 4', 'Theorem Proving', 'Math Reasoning', 'Physics', 'PINNs', 'MCTS']
+			},
+			{
+				slug: 'dimensional-analysis-sciml',
+				moduleSlug: 'module-09-hybrid-approaches',
+				title: 'Dimensional Analysis & Scale-Invariant ML',
+				description:
+					'Buckingham Pi theorem, dimensional matrix null-spaces, dimensionless physics numbers, unit-scaling failure modes, and equivariant Pi-Nets.',
+				order: 6,
+				estimatedMinutes: 35,
+				difficulty: 'Advanced',
+				tags: ['Dimensional Analysis', 'Buckingham Pi', 'SciML', 'Scale Invariance']
+			},
+			{
+				slug: 'symbolic-regression-discovery',
+				moduleSlug: 'module-09-hybrid-approaches',
+				title: 'Symbolic Regression & Equation Discovery',
+				description:
+					'Expression tree search over complexity-accuracy Pareto fronts, Genetic Programming, SINDy sparse dynamics, and AI Feynman.',
+				order: 7,
+				estimatedMinutes: 40,
+				difficulty: 'Frontier',
+				tags: [
+					'Symbolic Regression',
+					'Equation Discovery',
+					'SINDy',
+					'Genetic Programming',
+					'AI Feynman'
+				]
 			}
 		]
 	}

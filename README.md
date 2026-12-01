@@ -7,7 +7,7 @@ Repository: <https://github.com/FuntionalFrost/ml-3>
 
 ## Highlights
 
-- **9 Curriculum Modules & 31 Lessons**: Structured progression from mathematical foundations, statistical learning, and classical supervised/unsupervised methods to deep learning, frontier architectures (MoE, Mamba, Diffusion, Flow Matching, GRPO/Reasoning), reinforcement learning, and formal/hybrid AI (Lean 4 & Physics-informed ML).
+- **9 Curriculum Modules & 37 Lessons**: Structured progression from mathematical foundations, statistical learning (including Probabilistic Programming), and classical supervised/unsupervised methods to deep learning, NLP, Vision/Multimodal, Tool Calling, MoE/Mamba, Diffusion/Flow Matching, RL/GRPO, and formal/scientific ML (Lean 4, PINNs, Dimensional Analysis, Symbolic Regression).
 - **19 Interactive Simulators & `/labs` Gallery**: Embedded visualizations and a dedicated `/labs` route for exploring concepts hands-on (bias–variance & Ridge regularization, SVMs, gradient descent/optimizers, attention, backprop/autodiff, diffusion, RL, and more).
 - **LaTeX Math & Code Experiences**: Build-time KaTeX math preprocessing via a custom `enforce: 'pre'` Vite plugin, paired with `yaxa-svelte` `<CodeBlock>`, `<CodeTabs>`, and `<CodeDiff>` components.
 - **Static Deployment Ready**: Prerendered to static HTML/CSS/JS via `@sveltejs/adapter-static`.
@@ -53,7 +53,7 @@ Open `http://localhost:5173` in your browser (or run `pnpm dev -- --open`).
 ```text
 ml-3/
 ├── src/
-│   ├── content/modules/        # 9 module directories containing 31 .svx lessons
+│   ├── content/modules/        # 9 module directories containing 37 .svx lessons
 │   ├── lib/
 │   │   ├── components/
 │   │   │   ├── layout/         # Header, Sidebar, TOC, navigation chrome

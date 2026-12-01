@@ -16,6 +16,6 @@
   <text x="215" y="116" text-anchor="middle" fill="#c7d2fe" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600">Graduate ML Curriculum</text>
   <text x="80" y="230" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800">ML Frontier</text>
   <text x="80" y="305" fill="url(#accent)" font-family="system-ui, -apple-system, sans-serif" font-size="42" font-weight="700">From Mathematical Proofs to Frontier AI</text>
-  <text x="80" y="385" fill="#a1a1aa" font-family="system-ui, -apple-system, sans-serif" font-size="26">9 Modules · 31 Technical Lessons · 19 Interactive Simulators</text>
+  <text x="80" y="385" fill="#a1a1aa" font-family="system-ui, -apple-system, sans-serif" font-size="26">9 Modules · 37 Technical Lessons · 19 Interactive Simulators</text>
   <text x="80" y="540" fill="#71717a" font-family="ui-monospace, SFMono-Regular, monospace" font-size="22">github.com/FuntionalFrost/ml-3</text>
 </svg>

@@ -1,36 +1,149 @@
 ---
 title: "Clustering: K-Means++, Hierarchical & Density"
-description: "Voronoi tessellation, K-Means++ convergence proofs, Ward agglomeration, and DBSCAN/HDBSCAN."
+description: "Lloyd's algorithm convergence proof, K-Means++ probabilistic seeding, cluster validation metrics, Ward agglomeration, and DBSCAN/HDBSCAN."
 order: 1
-estimatedMinutes: 30
+estimatedMinutes: 40
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["K-Means", "K-Means++", "Clustering", "DBSCAN", "HDBSCAN", "Hierarchical Clustering"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const kmeansNumpyCode = `import numpy as np
+
+def init_kmeans_plus_plus(X: np.ndarray, k: int, rng: np.random.Generator) -> np.ndarray:
+    """Arthur & Vassilvitskii (2007) D^2-weighted probabilistic centroid seeding."""
+    n = X.shape[0]
+    centroids = [X[rng.integers(n)].copy()]
+    min_sq_dist = np.full(n, np.inf)
+
+    for _ in range(1, k):
+        # Update nearest squared distance to already chosen centroids
+        sq_dist_latest = np.sum((X - centroids[-1]) ** 2, axis=1)
+        min_sq_dist = np.minimum(min_sq_dist, sq_dist_latest)
+
+        probs = min_sq_dist / np.sum(min_sq_dist)
+        next_idx = rng.choice(n, p=probs)
+        centroids.append(X[next_idx].copy())
+    return np.vstack(centroids)
+
+def fit_kmeans(X: np.ndarray, k: int, max_iter: int = 100, seed: int = 42):
+    rng = np.random.default_rng(seed)
+    centroids = init_kmeans_plus_plus(X, k, rng)
+
+    for _ in range(max_iter):
+        # E-like Assignment Step: Voronoi partitioning
+        sq_dists = np.sum((X[:, None, :] - centroids[None, :, :]) ** 2, axis=2)
+        labels = np.argmin(sq_dists, axis=1)
+
+        # M-like Update Step: exact sample means
+        new_centroids = np.array([
+            X[labels == j].mean(axis=0) if np.any(labels == j) else centroids[j]
+            for j in range(k)
+        ])
+        if np.allclose(new_centroids, centroids):
+            break
+        centroids = new_centroids
+
+    inertia = np.sum(np.min(np.sum((X[:, None, :] - centroids[None, :, :]) ** 2, axis=2), axis=1))
+    return labels, centroids, inertia`;
+
+	const sklearnClusterCode = `from sklearn.cluster import KMeans, DBSCAN
+from sklearn.metrics import silhouette_score
+from sklearn.preprocessing import StandardScaler
+
+X_scaled = StandardScaler().fit_transform(X)
+
+# K-Means++ with multi-start inertia minimization
+km = KMeans(n_clusters=4, init="k-means++", n_init="auto", random_state=42)
+km_labels = km.fit_predict(X_scaled)
+print("Silhouette:", silhouette_score(X_scaled, km_labels))
+
+# Density-based clustering for non-convex manifolds & outlier rejection (-1 = noise)
+db = DBSCAN(eps=0.35, min_samples=8)
+db_labels = db.fit_predict(X_scaled)`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of clustering: k-means++, hierarchical & density.
+Unsupervised clustering partitions unlabeled data $\mathcal{D} = \{\mathbf{x}_i\}_{i=1}^N$ into coherent structures without ground-truth supervision. Master **K-Means** coordinate descent, why **K-Means++** rescues worst-case local minima, and when **hierarchical** or **density-based** geometry outperforms spherical centroids.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. K-Means Objective & Voronoi Geometry
 
-$$\mathcal{J} = \sum_{k=1}^K \sum_{x_i \in C_k} \|x_i - \mu_k\|^2, \quad P(x) = \frac{D(x)^2}{\sum_{x'} D(x')^2}$$
+Given $K$ clusters $\{C_1, \dots, C_K\}$ with prototypes $\{\boldsymbol{\mu}_1, \dots, \boldsymbol{\mu}_K\} \subset \mathbb{R}^d$, **K-Means** minimizes the Within-Cluster Sum of Squares (**WCSS** / inertia):
 
-## 2. K-Means++ Probabilistic Seeding
+$$\mathcal{J}(\{C_k\}, \{\boldsymbol{\mu}_k\}) = \sum_{k=1}^K \sum_{\mathbf{x}_i \in C_k} \|\mathbf{x}_i - \boldsymbol{\mu}_k\|_2^2$$
 
-Standard Lloyd initialization is susceptible to arbitrarily poor local minima. K-Means++ chooses initial cluster centers with probability proportional to squared distance, guaranteeing an $\mathcal{O}(\log K)$ competitive ratio.
+Finding the exact global optimum is **NP-hard** even for $K=2$ in general Euclidean space. In practice, **Lloyd's Algorithm** performs alternating coordinate descent between two steps:
 
-## 3. Density-Based Spatial Clustering (DBSCAN & HDBSCAN)
+1. **Assignment Step**: Hold $\{\boldsymbol{\mu}_k\}$ fixed and assign each point to its nearest centroid, inducing a convex **Voronoi tessellation**:
+   $$c_i^{(t)} = \arg\min_{k \in \{1,\dots,K\}} \|\mathbf{x}_i - \boldsymbol{\mu}_k^{(t)}\|_2^2$$
+2. **Update Step**: Hold assignments fixed and set each prototype to the cluster centroid:
+   $$\boldsymbol{\mu}_k^{(t+1)} = \frac{1}{|C_k^{(t)}|} \sum_{\mathbf{x}_i \in C_k^{(t)}} \mathbf{x}_i$$
 
-Unlike partition methods that enforce convex spherical clusters, DBSCAN traverses density-connected components to uncover arbitrary non-linear manifolds while identifying noise outliers.
+<Callout type="proof" title="Theorem: Monotonic Finite-Step Convergence of Lloyd's Algorithm">
+Neither step can increase $\mathcal{J}$:
+* Reassigning $\mathbf{x}_i$ strictly minimizes $\|\mathbf{x}_i - \boldsymbol{\mu}_k\|_2^2$ over $k$, so $\mathcal{J}$ cannot increase in Step 1.
+* For any finite set $S$, the function $g(\boldsymbol{\mu}) = \sum_{\mathbf{x}\in S} \|\mathbf{x}-\boldsymbol{\mu}\|_2^2$ has gradient $\nabla g(\boldsymbol{\mu}) = -2\sum_{\mathbf{x}\in S}(\mathbf{x}-\boldsymbol{\mu}) = 0$ uniquely at the sample mean $\bar{\mathbf{x}}_S$, so Step 2 strictly minimizes $\mathcal{J}$ within each cluster.
 
-
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+Since there are at most $K^N$ discrete partitions of $N$ points and each strict decrease corresponds to a never-revisited partition, Lloyd's algorithm is guaranteed to **terminate in finite steps** at a local minimum (stationary point).
 </Callout>
+
+---
+
+## 2. K-Means++ Probabilistic Seeding & Diagnostics
+
+Uniform random initialization can place multiple centroids inside one dense cluster, trapping Lloyd's algorithm at an arbitrarily bad local minimum relative to $\mathcal{J}^*$. **K-Means++** resolves this with $D^2$-weighted sampling:
+
+$$P(\text{choose } \mathbf{x} \text{ as next centroid}) = \frac{D(\mathbf{x})^2}{\sum_{\mathbf{x}' \in \mathcal{D}} D(\mathbf{x}')^2}$$
+
+where $D(\mathbf{x}) = \min_{j < k} \|\mathbf{x} - \boldsymbol{\mu}_j\|_2$ is the distance from $\mathbf{x}$ to the closest already-selected center. Arthur & Vassilvitskii proved that K-Means++ achieves an expected $\mathcal{O}(\log K)$-competitive ratio **before even running a single Lloyd iteration**:
+
+$$\mathbb{E}[\mathcal{J}_{\text{K-Means++}}] \le 8(\ln K + 2)\,\mathcal{J}^*$$
+
+### Selecting the Number of Clusters $K$
+
+Because $\mathcal{J}(K)$ decreases monotonically down to $0$ at $K=N$, you cannot pick $K$ by raw inertia alone:
+
+* **Elbow Method**: Look for diminishing marginal drops in $\mathcal{J}(K) - \mathcal{J}(K+1)$.
+* **Silhouette Coefficient**: Measures cohesion vs. separation per sample $i$, bounded in $[-1, 1]$:
+  $$s(i) = \frac{b(i) - a(i)}{\max\{a(i),\, b(i)\}}$$
+  where $a(i)$ is mean intra-cluster distance and $b(i)$ is mean distance to the nearest neighboring cluster.
+
+---
+
+## 3. Beyond Spherical Clusters: Hierarchical & Density Methods
+
+Because K-Means uses squared Euclidean distance to a single mean, it implicitly enforces **convex, isotropic (spherical), equal-scale** clusters and fails on concentric rings, moons, or heavy outliers.
+
+### Ward Hierarchical Agglomeration
+
+Bottom-up (agglomerative) clustering builds an entire dendrogram without pre-specifying $K$. **Ward's method** merges the pair $(A, B)$ that causes the smallest increase in total within-cluster variance:
+
+$$\Delta \mathcal{J}(A, B) = \frac{|A|\,|B|}{|A| + |B|} \|\boldsymbol{\mu}_A - \boldsymbol{\mu}_B\|_2^2$$
+
+### DBSCAN & HDBSCAN
+
+* **DBSCAN** defines a sample as a **core point** if at least $\text{minPts}$ points lie within radius $\varepsilon$. Clusters are maximal **density-connected** components of core and border points; isolated low-density samples are explicitly labeled **noise** (`-1`).
+* **HDBSCAN** removes DBSCAN's brittle global $\varepsilon$ hyperparameter by transforming distances into **mutual reachability distance**:
+  $$d_{\text{mreach-}k}(\mathbf{a}, \mathbf{b}) = \max\big\{\operatorname{core}_k(\mathbf{a}),\; \operatorname{core}_k(\mathbf{b}),\; d(\mathbf{a}, \mathbf{b})\big\}$$
+  building a minimum spanning tree and extracting clusters with maximum persistence across density scales.
+
+<Callout type="pitfall" title="Standardize Features Before Clustering">
+Euclidean distance is scale-variant: a feature measured in meters ($[0, 10^4]$) completely dominates one measured in normalized units ($[0, 1]$). Always standardize or whiten continuous tabular features before running K-Means or DBSCAN.
+</Callout>
+
+---
+
+## 4. Implementation: K-Means++ & Scikit-Learn
+
+<CodeTabs
+	tabs={[
+		{ label: 'NumPy (K-Means++)', language: 'python', filename: 'kmeans_plusplus.py', code: kmeansNumpyCode },
+		{ label: 'Scikit-Learn (KMeans & DBSCAN)', language: 'python', filename: 'clustering_sklearn.py', code: sklearnClusterCode }
+	]}
+/>

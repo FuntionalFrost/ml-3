@@ -1,0 +1,120 @@
+---
+title: "Instruction Tuning, Constrained Decoding & Tool Calling"
+description: "Supervised Fine-Tuning (SFT) assistant-only loss masking, sequence packing, function/tool calling loops, and FSM grammar-constrained JSON decoding."
+order: 8
+estimatedMinutes: 40
+difficulty: Frontier
+tags: ["Instruction Tuning", "SFT", "Tool Calling", "Structured Outputs", "Constrained Decoding", "Agents"]
+---
+
+<script>
+	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const sftMaskCode = `import torch
+import torch.nn.functional as F
+
+def masked_sft_loss(
+    logits: torch.Tensor,
+    input_ids: torch.Tensor,
+    assistant_mask: torch.Tensor
+) -> torch.Tensor:
+    """
+    Supervised Fine-Tuning (SFT) loss computed ONLY on assistant response tokens.
+    assistant_mask: bool tensor (B, L) where True marks assistant output tokens.
+    """
+    shift_logits = logits[:, :-1, :].contiguous()
+    shift_labels = input_ids[:, 1:].contiguous()
+    shift_mask = assistant_mask[:, 1:].contiguous()
+
+    # Mask user/system prompt tokens with ignore_index=-100
+    masked_labels = torch.where(shift_mask, shift_labels, torch.full_like(shift_labels, -100))
+
+    return F.cross_entropy(
+        shift_logits.view(-1, shift_logits.size(-1)),
+        masked_labels.view(-1),
+        ignore_index=-100
+    )`;
+
+	const constrainedDecodeCode = `import torch
+import torch.nn.functional as F
+
+def sample_with_fsm_constraint(
+    logits: torch.Tensor,
+    allowed_token_ids: list[int],
+    temperature: float = 0.2
+) -> int:
+    """
+    Logit masking step for Grammar / JSON-Schema Constrained Decoding.
+    Sets logits of syntactically invalid next tokens to -inf before softmax.
+    """
+    vocab_size = logits.size(-1)
+    mask = torch.full((vocab_size,), float("-inf"), device=logits.device, dtype=logits.dtype)
+    mask[allowed_token_ids] = 0.0
+
+    constrained_logits = (logits + mask) / max(temperature, 1e-5)
+    probs = F.softmax(constrained_logits, dim=-1)
+    return int(torch.multinomial(probs, num_samples=1).item())`;
+</script>
+
+<Callout type="intuition" title="Core Learning Objective">
+Base pre-trained LLMs complete web documents rather than following instructions or invoking APIs. Explore **Supervised Fine-Tuning (SFT)** chat formatting and loss masking, multi-turn **tool calling** trajectories, and **FSM-constrained decoding** for mathematically guaranteed structured JSON outputs.
+</Callout>
+
+---
+
+## 1. Instruction Tuning (SFT) & Assistant-Only Loss Masking
+
+Raw pre-trained models optimize unconditional next-token likelihood $P(\mathbf{x})$ across documents. **Instruction Tuning** transforms a completion engine into a helpful conversational policy by formatting interactions into structured role templates (e.g., `<|im_start|>system`, `<|im_start|>user`, `<|im_start|>assistant`, `<|im_end|>`) and optimizing conditional cross-entropy exclusively on assistant turns:
+
+$$\mathcal{L}_{\text{SFT}}(\theta) = -\mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{SFT}}} \left[ \sum_{t=1}^{|y|} \log P_\theta(y_t \mid x,\; y_{<t}) \right]$$
+
+<Callout type="proof" title="Why System & User Prompts Must Be Masked (ignore_index = -100)">
+If loss is computed over prompt tokens $x$ as well as targets $y$, the gradient becomes:
+
+$$\nabla_\theta \Big( -\log P_\theta(y \mid x) - \log P_\theta(x) \Big)$$
+
+Maximizing $\log P_\theta(x)$ forces capacity into memorizing arbitrary user queries—degrading conditional generation on short responses where prompts dominate token count. Setting `labels = -100` on system, user, and `<tool_response>` observation tokens ensures gradients flow solely through model-authored assistant actions.
+</Callout>
+
+### Sequence Packing Without Cross-Contamination
+
+Padding every short SFT conversation to $L = 8192$ wastes over 80% of compute on pad tokens. Production trainers concatenate multiple conversations into one packed tensor while building a **block-diagonal causal attention mask** (or passing `cu_seqlens` to FlashAttention varlen kernels) so conversation $B$ never attends to conversation $A$'s KV cache.
+
+---
+
+## 2. Tool Calling & Multi-Turn Agent Loops
+
+When LLMs interact with external compilers, databases, search engines, or protocol servers (such as **MCP** tool schemas or skill specs), function invocation is modeled directly in the token stream via special delimiter tokens:
+
+1. **Tool Declaration Injection**: JSON schemas of available functions sit in the system context.
+2. **Structured Action Emission**: Rather than stopping at natural language, the assistant emits `<tool_call>{"name": "query_db", "arguments": {...}}</tool_call>` followed by an `<|im_end|>` stop token.
+3. **Environment Execution & Observation Injection**: The runtime executes the requested tool deterministically, appends `<tool_response>...</tool_response>` (masked out of SFT loss!), and resumes generation conditioned on the real observation—closing the **ReAct** (*Reason $\to$ Act $\to$ Observe*) loop.
+
+Beyond SFT on curated trajectories, frontier models reinforce tool use via **RLVR / GRPO**, rewarding verifiable end-to-end execution success rather than imitating a single rigid call sequence.
+
+---
+
+## 3. Grammar & FSM-Constrained Decoding
+
+Even well-tuned models occasionally emit trailing commas, unescaped quotes, or invalid enum values under temperature sampling. **Constrained Decoding** guarantees 100% schema adherence at inference time with zero extra training:
+
+1. Compile a **JSON Schema** or **Context-Free Grammar (CFG)** into a deterministic **Finite State Machine (FSM)** (e.g., *Outlines*, *XGrammar*, *llguidance*).
+2. Pre-index the vocabulary $\mathcal{V}$ against FSM states: at decoding step $t$ in state $s_t$, compute the valid bitmask $\mathcal{A}(s_t) \subseteq \mathcal{V}$ of tokens whose strings preserve a valid prefix path.
+3. Add a logit mask $\mathbf{m}_t$ before softmax normalization:
+   $$\tilde{z}_{t,v} = \begin{cases} z_{t,v} & v \in \mathcal{A}(s_t) \\ -\infty & v \notin \mathcal{A}(s_t) \end{cases}, \qquad P_{\text{constrained}}(y_t = v) = \frac{\exp(\tilde{z}_{t,v})}{\sum_{u \in \mathcal{A}(s_t)} \exp(z_{t,u})}$$
+
+<Callout type="pitfall" title="Subword Tokenization Trap & Logit Distortion">
+Because BPE tokens frequently span punctuation boundaries (e.g., `": "` or `"},"` as single tokens), naive character-by-character masking fails if intermediate multi-character tokens are missed—and overly rigid greedy constraints right before reasoning can hurt accuracy ("*let the model think in free-form tokens first, then switch into constrained JSON mode*").
+</Callout>
+
+---
+
+## 4. Implementation: Masked SFT & FSM Logit Masking
+
+<CodeTabs
+	tabs={[
+		{ label: 'Assistant-Masked SFT (PyTorch)', language: 'python', filename: 'sft_loss.py', code: sftMaskCode },
+		{ label: 'FSM Constrained Decoding', language: 'python', filename: 'constrained_decode.py', code: constrainedDecodeCode }
+	]}
+/>

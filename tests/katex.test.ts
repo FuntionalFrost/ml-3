@@ -45,7 +45,7 @@ Math: $x^2 + y^2 = z^2$
 		expect(code).toContain('class="katex"');
 	});
 
-	it('compiles all 31 lesson .svx files without KaTeX parse errors', () => {
+	it('compiles all 37 lesson .svx files without KaTeX parse errors', () => {
 		const baseDir = path.resolve('src/content/modules');
 		for (const modDir of fs.readdirSync(baseDir)) {
 			const modPath = path.join(baseDir, modDir);
