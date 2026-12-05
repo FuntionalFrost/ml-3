@@ -1,40 +1,119 @@
 ---
 title: "Model Adaptation: LoRA, QLoRA & Quantization"
-description: "Low-Rank Adaptation matrix factorization, NF4 numeric formats, AWQ activation preservation, and GGUF."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+description: "Low-Rank Adaptation matrix factorization, memory budgets, NF4 numeric formats, AWQ activation preservation, and GGUF."
+order: 6
+estimatedMinutes: 35
+difficulty: Frontier
+tags: ["LoRA", "QLoRA", "Quantization", "AWQ", "NF4", "PEFT"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import ModelEfficiencyVisualizer from '#lib/components/widgets/ModelEfficiencyVisualizer.svelte';
+
+	const loraCode = `import math
+import torch
+import torch.nn as nn
+
+class LoRALinear(nn.Module):
+    """
+    Hu et al. (2021) Low-Rank Adaptation wrapper around a frozen Linear weight W_0.
+    Zero-initializes B so delta_W = (alpha / r) * B @ A starts at exact 0.
+    """
+    def __init__(self, base_linear: nn.Linear, r: int = 16, alpha: float = 32.0):
+        super().__init__()
+        self.base = base_linear
+        self.base.weight.requires_grad_(False)
+        if self.base.bias is not None:
+            self.base.bias.requires_grad_(False)
+
+        in_f, out_f = base_linear.in_features, base_linear.out_features
+        self.scale = alpha / r
+        self.A = nn.Parameter(torch.empty(r, in_f))
+        self.B = nn.Parameter(torch.zeros(out_f, r))
+        nn.init.kaiming_uniform_(self.A, a=math.sqrt(5))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Base forward + scaled low-rank delta path
+        return self.base(x) + ((x @ self.A.T) @ self.B.T) * self.scale`;
+
+	const ptqQuantCode = `import torch
+
+def groupwise_symmetric_quantize(W: torch.Tensor, bits: int = 4, group_size: int = 128):
+    """
+    Group-wise INT4 weight quantization (used in GPTQ / AWQ / GGUF).
+    Keeping per-group scales over 128 weights isolates outlier channels.
+    """
+    orig_shape = W.shape
+    W_g = W.reshape(-1, group_size)
+    qmax = (1 << (bits - 1)) - 1  # 7 for signed int4
+    scales = W_g.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8) / qmax
+    q_weights = torch.round(W_g / scales).clamp(-qmax - 1, qmax).to(torch.int8)
+    # Dequantize back to float for verification
+    W_hat = (q_weights.float() * scales).reshape(orig_shape)
+    return q_weights, scales, W_hat`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of model adaptation: lora, qlora & quantization.
+Full BF16 AdamW fine-tuning of a $70\text{B}$-parameter LLM demands over $1\text{ TB}$ of VRAM just for weights, gradients, and optimizer states. Learn how **LoRA**, **QLoRA (NF4)**, and **AWQ** exploit low intrinsic task rank and activation salience to run training and inference on single GPUs with negligible accuracy drop.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Memory Bottlenecks & Low-Rank Adaptation (LoRA)
 
-$$W = W_0 + \Delta W = W_0 + \frac{\alpha}{r} B A, \quad B \in \mathbb{R}^{d \times r}, \, A \in \mathbb{R}^{r \times k}, \, r \ll \min(d, k)$$
+During standard mixed-precision AdamW fine-tuning of a model with $\Psi$ parameters, memory is dominated by FP32 master weights ($4\Psi$), BF16 weights ($2\Psi$), gradients ($2\Psi$), and two Adam moments ($8\Psi$)—totaling **$16\Psi$ bytes** before activations.
 
-## 2. Low-Rank Adaptation (LoRA)
+Building on the finding that downstream fine-tuning weight updates have tiny **intrinsic rank**, **LoRA** freezes pre-trained matrices $\mathbf{W}_0 \in \mathbb{R}^{d \times k}$ and parameterizes updates as a low-rank factorization of rank $r \ll \min(d, k)$:
 
-Weight update matrices $\Delta W$ have extremely low intrinsic dimensionality. Factoring updates into product matrices $B A$ reduces trainable parameters by 99% while freezing base model weights.
+$$\mathbf{W} = \mathbf{W}_0 + \Delta\mathbf{W} = \mathbf{W}_0 + \frac{\alpha}{r}\,\mathbf{B}\mathbf{A}, \qquad \mathbf{B} \in \mathbb{R}^{d \times r},\; \mathbf{A} \in \mathbb{R}^{r \times k}$$
 
-## 3. Post-Training Quantization: AWQ & NF4
+* **Exact Identity Initialization**: Setting $\mathbf{B} = \mathbf{0}$ and $\mathbf{A} \sim \mathcal{N}(0, \sigma^2)$ ensures $\Delta\mathbf{W} = \mathbf{0}$ at step $0$.
+* **Zero Inference Overhead**: After training, adapters fold directly into base weights via $\mathbf{W}_{\text{merged}} = \mathbf{W}_0 + \frac{\alpha}{r}\mathbf{B}\mathbf{A}$ with zero added latency.
 
-Quantizing weights to 4-bit integers reduces memory by 75%. Activation-aware Weight Quantization (AWQ) protects top 1% salient weights from precision loss.
+---
+
+## 2. QLoRA & 4-Bit NormalFloat (NF4)
+
+Even with frozen weights, storing $\mathbf{W}_0$ in FP16 takes $140\text{ GB}$ for $70\text{B}$ models. **QLoRA** compresses the frozen base model into **4-bit NormalFloat (NF4)** while training FP16/BF16 LoRA adapters on top:
+
+* **Information-Theoretic Optimal Quantiles**: Pre-trained neural weights closely follow zero-mean normal distributions $\mathcal{N}(0, \sigma^2)$. Unlike uniform `INT4` grids that waste bins in sparse tails, **NF4** places its $16$ quantization levels at **equal probability mass quantiles** of $\mathcal{N}(0, 1)$, minimizing quantization squared error.
+* **Double Quantization & Paged Optimizers**: Quantizing the per-block 32-bit scaling constants themselves down to FP8 saves another $\sim 0.37$ bits/parameter, letting a $70\text{B}$ model fine-tune comfortably on a single $48\text{ GB}$ GPU.
+
+---
+
+## 3. Post-Training Weight Quantization: GPTQ & AWQ
+
+Naive round-to-nearest `INT4` quantization collapses perplexity because ~$0.1\%\text{–}1\%$ of weight channels amplify massive outlier activations ($|\mathbf{x}_j| \gg 10$).
+
+<Callout type="proof" title="AWQ: Activation-Aware Salient Weight Protection">
+Keeping $1\%$ of weights in FP16 breaks uniform hardware `INT4` GEMM kernels. **AWQ (Lin et al., 2023)** scales salient weights *up* by $s_j > 1$ while scaling the corresponding input activations *down* by $s_j^{-1}$, leaving the exact matrix product mathematically unchanged:
+
+$$\mathbf{y} = (\mathbf{W}\operatorname{diag}(\mathbf{s})) \cdot (\operatorname{diag}(\mathbf{s})^{-1}\mathbf{x})$$
+
+Letting $Q(\cdot)$ denote uniform quantization with step $\Delta_j$: scaling $\mathbf{w}_j$ by $s_j$ reduces its *relative* rounding error $\frac{\text{Err}(Q(w_j s_j))}{s_j}$ by a factor of $s_j^{-1}$—protecting salient channels directly inside pure `INT4` kernels!
+</Callout>
+
+<Callout type="pitfall" title="Calibration Set Mismatch in GPTQ/AWQ">
+Post-training quantizers rely on a small calibration corpus (e.g., 128–512 samples) to measure activation magnitudes or approximate Hessian diagonals $\mathbf{X}^\top\mathbf{X}$. Calibrating purely on English prose before deploying on code or math degrades salient channels for non-prose distributions.
+</Callout>
+
+---
 
 ## 4. Interactive Memory & Kernel Efficiency Simulator
 
+Compare memory footprint and throughput scaling across dense attention, FlashAttention, and compressed/quantized architectures.
+
 <ModelEfficiencyVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 5. Implementation: PyTorch `LoRALinear` & Group-Wise INT4
+
+<CodeTabs
+	tabs={[
+		{ label: 'LoRA Layer (PyTorch)', language: 'python', filename: 'lora_linear.py', code: loraCode },
+		{ label: 'Group-Wise INT4 PTQ', language: 'python', filename: 'groupwise_ptq.py', code: ptqQuantCode }
+	]}
+/>

@@ -1,36 +1,107 @@
 ---
 title: "Parameter Estimation: MLE vs. MAP"
-description: "Likelihood maximization, log-likelihood concavity, score function, Fisher Information, and MAP estimation."
-order: 1
-estimatedMinutes: 30
+description: "Log-likelihood concavity, score function, Fisher Information, Cramér-Rao lower bound, and MAP regularization equivalence."
+order: 2
+estimatedMinutes: 35
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["MLE", "MAP", "Fisher Information", "Cramér-Rao", "Regularization"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const mleMapCode = `import numpy as np
+
+def bernoulli_mle_vs_map(y: np.ndarray, alpha_prior: float = 2.0, beta_prior: float = 2.0):
+    """
+    Compare MLE vs. Beta(alpha, beta) MAP estimate on binary flips.
+    Notice how MAP prevents extreme 0.0 / 1.0 collapse on tiny samples!
+    """
+    n = len(y)
+    k = float(np.sum(y))
+    p_mle = k / n
+    # Mode of Beta(alpha + k, beta + n - k)
+    p_map = (k + alpha_prior - 1.0) / (n + alpha_prior + beta_prior - 2.0)
+    # Fisher Information at p_mle: I(p) = n / (p * (1 - p))
+    fisher_info = n / max(1e-8, p_mle * (1.0 - p_mle))
+    cramer_rao_se = np.sqrt(1.0 / fisher_info)
+    return {"p_mle": p_mle, "p_map": p_map, "crlb_se": cramer_rao_se}`;
+
+	const pytorchMapCode = `import torch
+
+def fit_map_gaussian_prior(X: torch.Tensor, y: torch.Tensor, sigma: float = 0.5, tau: float = 1.0):
+    """
+    Minimize -log P(y | X, w) - log P(w) under Gaussian noise (sigma) & prior (tau).
+    Closed-form solution matches Ridge with penalty lambda = (sigma / tau)^2.
+    """
+    w = torch.zeros(X.shape[1], requires_grad=True)
+    opt = torch.optim.LBFGS([w], lr=0.5, max_iter=50)
+
+    def closure():
+        opt.zero_grad()
+        nll = 0.5 / (sigma ** 2) * torch.sum((X @ w - y) ** 2)
+        neg_log_prior = 0.5 / (tau ** 2) * torch.sum(w ** 2)
+        loss = nll + neg_log_prior
+        loss.backward()
+        return loss
+
+    opt.step(closure)
+    return w.detach()`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of parameter estimation: mle vs. map.
+How do we extract optimal point estimates $\hat{\theta}$ from data—and what is the **fundamental theoretical limit** on estimator variance? Contrast **Maximum Likelihood Estimation (MLE)** against **Maximum A Posteriori (MAP)**, and connect likelihood curvature directly to the **Cramér–Rao Lower Bound**.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Maximum Likelihood Estimation (MLE) & KL Equivalence
 
-$$\hat{\theta}_{\text{MLE}} = \arg\max_\theta \sum_{i=1}^N \log P(x_i \mid \theta), \quad \hat{\theta}_{\text{MAP}} = \arg\max_\theta \left[ \sum_{i=1}^N \log P(x_i \mid \theta) + \log P(\theta) \right]$$
+Given i.i.d. samples $\mathcal{D} = \{x_i\}_{i=1}^N \sim P(x \mid \theta^*)$, maximizing the joint probability $\prod_{i=1}^N P(x_i \mid \theta)$ is equivalent to maximizing the log-likelihood $\ell(\theta)$:
 
-## 2. Maximum Likelihood Estimation (MLE)
+$$\hat{\theta}_{\text{MLE}} = \arg\max_\theta \sum_{i=1}^N \log P(x_i \mid \theta)$$
 
-MLE selects parameters that maximize the probability of generating the observed training sample, asymptotically achieving the Cramér-Rao lower bound.
+Dividing by $N$ reveals an information-theoretic interpretation: as $N \to \infty$, $\frac{1}{N}\ell(\theta) \to \mathbb{E}_{P_{\text{data}}}[\log P(x \mid \theta)]$. Maximizing likelihood is asymptotically **identical to minimizing KL divergence** $D_{\mathrm{KL}}(P_{\text{data}} \,\|\, P_\theta)$.
 
-## 3. Maximum A Posteriori (MAP) as Regularization
+---
 
-When the prior $P(\theta) \sim \mathcal{N}(0, \sigma_0^2 I)$ is Gaussian, MAP estimation is mathematically identical to L2 Ridge regularization.
+## 2. Score Function, Fisher Information & Cramér–Rao Bound
 
+Define the **Score Function** as the gradient of the log-likelihood $s(\theta) = \nabla_\theta \log P(x \mid \theta)$. Under standard regularity conditions, its expectation at the true parameter vanishes: $\mathbb{E}_{P_\theta}[s(\theta)] = 0$. The **Fisher Information Matrix** measures expected curvature (how sharply the likelihood distinguishes $\theta$ from $\theta + d\theta$):
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+$$\mathcal{I}(\theta) = \operatorname{Cov}\big[s(\theta)\big] = \mathbb{E}\big[s(\theta)s(\theta)^\top\big] = -\mathbb{E}\big[\nabla_\theta^2 \log P(x \mid \theta)\big]$$
+
+<Callout type="proof" title="Theorem: Cramér–Rao Lower Bound (CRLB) & Asymptotic Efficiency">
+For **any unbiased estimator** $\hat{\theta}(\mathcal{D})$ built from $N$ i.i.d. observations, its covariance satisfies the matrix inequality:
+
+$$\operatorname{Cov}\big(\hat{\theta}\big) \;\succeq\; \frac{1}{N}\,\mathcal{I}(\theta)^{-1}$$
+
+High Fisher Information (steep log-likelihood peak) permits tight estimation; flat regions imply unavoidably high variance. Remarkably, $\hat{\theta}_{\text{MLE}}$ is **asymptotically efficient**—converging in distribution to $\sqrt{N}(\hat{\theta}_{\text{MLE}} - \theta^*) \xrightarrow{d} \mathcal{N}\big(\mathbf{0}, \mathcal{I}(\theta^*)^{-1}\big)$, saturating the CRLB.
 </Callout>
+
+---
+
+## 3. MAP Estimation: Bayesian Priors as Regularization
+
+When $N$ is small relative to dimension $d$, MLE severely overfits (e.g., observing $3$ heads out of $3$ coin tosses predicts $\hat{p}_{\text{MLE}} = 1.0$). **MAP estimation** maximizes the unnormalized log-posterior:
+
+$$\hat{\theta}_{\text{MAP}} = \arg\max_\theta \left[ \sum_{i=1}^N \log P(x_i \mid \theta) + \log P(\theta) \right]$$
+
+* **Gaussian Prior** $\theta \sim \mathcal{N}(\mathbf{0}, \tau^2\mathbf{I}) \implies -\log P(\theta) = \frac{1}{2\tau^2}\|\theta\|_2^2$ (**$L_2$ Ridge**).
+* **Laplace Prior** $P(\theta_j) \propto e^{-|\theta_j|/b} \implies -\log P(\theta) = \frac{1}{b}\|\theta\|_1$ (**$L_1$ Lasso**).
+
+<Callout type="pitfall" title="MAP Is Not Reparameterization-Invariant">
+Unlike MLE—where $\widehat{g(\theta)}_{\text{MLE}} = g(\hat{\theta}_{\text{MLE}})$ holds for any bijection $g$—changing coordinates $\psi = g(\theta)$ multiplies the prior density by a Jacobian factor $|\det \mathbf{J}|$, shifting the MAP mode! Full Bayesian integration preserves invariance where point-mode MAP fails.
+</Callout>
+
+---
+
+## 4. Implementation: Bernoulli CRLB & PyTorch MAP
+
+<CodeTabs
+	tabs={[
+		{ label: 'MLE, MAP & CRLB (NumPy)', language: 'python', filename: 'mle_map_crlb.py', code: mleMapCode },
+		{ label: 'MAP via L-BFGS (PyTorch)', language: 'python', filename: 'map_lbfgs.py', code: pytorchMapCode }
+	]}
+/>

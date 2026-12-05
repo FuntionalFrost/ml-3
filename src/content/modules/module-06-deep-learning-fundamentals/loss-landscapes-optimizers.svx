@@ -2,7 +2,7 @@
 title: "Loss Surfaces & Modern Optimizers"
 description: "SGD with momentum, RMSprop, AdamW (decoupled weight decay), and cosine warmup scheduling."
 order: 2
-estimatedMinutes: 45
+estimatedMinutes: 35
 difficulty: Advanced
 tags: ["AdamW", "SGD Momentum", "RMSprop", "Loss Landscapes", "Weight Decay"]
 ---

@@ -292,9 +292,9 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 		slug: 'module-07-frontier-deep-learning',
 		number: 7,
 		title: 'Frontier Deep Learning & Generative AI',
-		tagline: 'Transformers, KV-Cache & Flow Models',
+		tagline: 'NLP, Transformers, Vision & Multimodal AI',
 		description:
-			'Demystify state-of-the-art transformer mechanics, KV-cache dynamics, diffusion, and parameter-efficient tuning.',
+			'Span classical-to-modern NLP, Transformer KV-cache mechanics, MoE/Mamba, Diffusion, LoRA, Vision–Language Models, and Tool Calling.',
 		iconName: 'Sparkles',
 		accentColor: 'purple',
 		lessons: [
@@ -314,11 +314,20 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 				moduleSlug: 'module-07-frontier-deep-learning',
 				title: 'Self-Attention & KV-Cache Dynamics',
 				description:
-					'Scaled Dot-Product attention, RoPE Givens rotations, FlashAttention memory kinematics, and inference KV-caching.',
+					'Original Vaswani Transformer architecture, Cross-Attention, BERT vs. GPT causal masking, scaled dot-product attention, RoPE rotations, and KV-caching.',
 				order: 2,
 				estimatedMinutes: 50,
 				difficulty: 'Frontier',
-				tags: ['Transformers', 'KV-Cache', 'RoPE', 'Interactive Visualizer', 'Mathematical Proof'],
+				tags: [
+					'Transformers',
+					'Original Transformer',
+					'BERT',
+					'GPT',
+					'Causal Mask',
+					'Cross-Attention',
+					'KV-Cache',
+					'RoPE'
+				],
 				isFlagship: true
 			},
 			{
@@ -444,9 +453,9 @@ export const CURRICULUM_MODULES: ModuleMeta[] = [
 		slug: 'module-09-hybrid-approaches',
 		number: 9,
 		title: 'Hybrid & Multi-Paradigm Approaches',
-		tagline: 'Self-Supervision, Post-Training & World Models',
+		tagline: 'Self-Supervision, Alignment & Scientific ML',
 		description:
-			'Synthesize representation learning, alignment pipelines, latent world models, and active learning strategies.',
+			'Synthesize representation learning, RLHF/DPO alignment, latent world models, active learning, Lean 4 formal proofs, dimensional analysis, and symbolic regression.',
 		iconName: 'Network',
 		accentColor: 'teal',
 		lessons: [

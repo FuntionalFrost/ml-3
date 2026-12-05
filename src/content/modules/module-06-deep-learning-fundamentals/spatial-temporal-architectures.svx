@@ -1,40 +1,131 @@
 ---
 title: "Spatial & Temporal Architectures: CNNs to RNNs"
-description: "Convolution translation equivariance, ResNet identity mappings, ConvNeXt, and LSTM/GRU gating."
-order: 1
-estimatedMinutes: 30
+description: "Convolution translation equivariance, ResNet identity skip mappings, ConvNeXt, BPTT vanishing gradients, and LSTM/GRU gating."
+order: 3
+estimatedMinutes: 35
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["CNN", "ResNet", "ConvNeXt", "RNN", "LSTM", "GRU"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import ArchitectureComparisonVisualizer from '#lib/components/widgets/ArchitectureComparisonVisualizer.svelte';
+
+	const resnetConvnextCode = `import torch
+import torch.nn as nn
+
+class ResidualBlock(nn.Module):
+    """He et al. (2015) pre-activation / identity-skip residual block."""
+    def __init__(self, channels: int):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(channels),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(channels, channels, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(channels),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.relu(x + self.net(x))
+
+class ConvNeXtBlock(nn.Module):
+    """Modernized ConvNet block: 7x7 depthwise conv + LayerNorm + 4x inverted bottleneck + GELU."""
+    def __init__(self, dim: int):
+        super().__init__()
+        self.dwconv = nn.Conv2d(dim, dim, kernel_size=7, padding=3, groups=dim)
+        self.norm = nn.LayerNorm(dim)
+        self.pw1 = nn.Linear(dim, 4 * dim)
+        self.act = nn.GELU()
+        self.pw2 = nn.Linear(4 * dim, dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        residual = x
+        x = self.dwconv(x).permute(0, 2, 3, 1)  # (B, H, W, C)
+        x = self.pw2(self.act(self.pw1(self.norm(x)))).permute(0, 3, 1, 2)
+        return residual + x`;
+
+	const lstmCellCode = `import torch
+import torch.nn as nn
+
+class LSTMCell(nn.Module):
+    """Explicit LSTM cell showing additive Constant Error Carousel c_t."""
+    def __init__(self, input_dim: int, hidden_dim: int):
+        super().__init__()
+        self.proj = nn.Linear(input_dim + hidden_dim, 4 * hidden_dim)
+
+    def forward(self, x_t: torch.Tensor, h_prev: torch.Tensor, c_prev: torch.Tensor):
+        gates = self.proj(torch.cat([x_t, h_prev], dim=-1))
+        f, i, o, g = gates.chunk(4, dim=-1)
+        f_t, i_t, o_t = torch.sigmoid(f), torch.sigmoid(i), torch.sigmoid(o)
+        c_tilde = torch.tanh(g)
+
+        # Additive memory path preserves long-horizon gradients when f_t ~= 1
+        c_t = f_t * c_prev + i_t * c_tilde
+        h_t = o_t * torch.tanh(c_t)
+        return h_t, c_t`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of spatial & temporal architectures: cnns to rnns.
+Before global self-attention unified vision and text, **Convolutional Neural Networks (CNNs)** and **Recurrent Neural Networks (RNNs)** baked spatial locality and temporal recurrence directly into parameter geometry. Understand **translation equivariance**, **ResNet skip highways**, and why **LSTM gates** rescue vanishing Backpropagation Through Time.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Convolutional Inductive Bias & Translation Equivariance
 
-$$f_t = \sigma(W_f x_t + U_f h_{t-1} + b_f), \quad c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t$$
+Flattening a $224 \times 224 \times 3$ image into an MLP requires over $150{,}000$ weights per first-layer neuron and fails whenever an object shifts by 5 pixels. A 2D convolution slides a small shared kernel $\mathbf{K}$ across spatial coordinates $(u, v)$:
 
-## 2. Convolutional Inductive Bias & Residual Connections
+$$(\mathbf{X} * \mathbf{K})[u, v] = \sum_{\delta_u, \delta_v} \mathbf{X}[u + \delta_u,\; v + \delta_v]\,\mathbf{K}[\delta_u, \delta_v]$$
 
-Convolutions enforce translation equivariance through shared local receptive fields. ResNets introduce identity shortcut connections $\mathcal{H}(x) = \mathcal{F}(x) + x$ eliminating gradient bottlenecks.
+* **Local Receptive Fields & Weight Sharing**: Parameter count depends only on kernel size $k^2 C_{\text{in}} C_{\text{out}}$, independent of image resolution.
+* **Translation Equivariance**: Shifting the input image by $T_\Delta$ produces the exact same feature map shifted by $T_\Delta$: $\text{Conv}(T_\Delta(\mathbf{X})) = T_\Delta(\text{Conv}(\mathbf{X}))$. Stacking spatial pooling turns equivariance into **translation invariance**.
+* **Modernization (ConvNeXt)**: Depthwise $7 \times 7$ spatial convolutions paired with `LayerNorm`, `GELU`, and $4\times$ inverted bottlenecks match Vision Transformer accuracy while retaining $O(N)$ spatial complexity.
 
-## 3. Gated Sequential Networks (LSTM & GRU)
+---
 
-LSTMs regulate gradient propagation over temporal horizons using dedicated forget, input, and output gates protecting an additive cell state.
+## 2. Residual Connections (ResNets) & Gradient Highways
+
+In naive very deep networks ($L > 30$), gradients shrink or explode across multiplicative Jacobians. ResNets reparameterize each block to learn a residual perturbation $\mathcal{F}(\mathbf{x}_l)$ around an **identity shortcut**: $\mathbf{x}_{l+1} = \mathbf{x}_l + \mathcal{F}(\mathbf{x}_l)$.
+
+<Callout type="proof" title="Why Identity Shortcuts Eliminate Gradient Bottlenecks">
+Unrolling residual blocks recursively from layer $l$ to $L$ yields an **additive sum** $\mathbf{x}_L = \mathbf{x}_l + \sum_{k=l}^{L-1} \mathcal{F}(\mathbf{x}_k)$. Applying the chain rule to any loss $\mathcal{L}$ gives:
+
+$$\frac{\partial \mathcal{L}}{\partial \mathbf{x}_l} = \frac{\partial \mathcal{L}}{\partial \mathbf{x}_L}\left(\mathbf{I} + \frac{\partial}{\partial \mathbf{x}_l}\sum_{k=l}^{L-1} \mathcal{F}(\mathbf{x}_k)\right)$$
+
+Even when intermediate weights are tiny or poorly conditioned, the $\mathbf{I}$ term transmits gradient signals **undiminished** across arbitrarily deep stacks. Every modern Transformer block inherits this exact residual highway!
+</Callout>
+
+---
+
+## 3. Sequential Recurrence: BPTT & LSTM / GRU Gating
+
+A vanilla RNN updates hidden state $\mathbf{h}_t = \tanh(\mathbf{W}_h \mathbf{h}_{t-1} + \mathbf{W}_x \mathbf{x}_t)$. Differentiating loss at step $T$ back to step $t$ via **Backpropagation Through Time (BPTT)** multiplies $T - t$ recurrent Jacobians:
+
+$$\frac{\partial \mathbf{h}_T}{\partial \mathbf{h}_t} = \prod_{k=t+1}^{T} \operatorname{diag}\!\big(1 - \mathbf{h}_k^2\big)\,\mathbf{W}_h^\top$$
+
+If the largest singular value $\sigma_{\max}(\mathbf{W}_h) < 1$, gradients vanish exponentially with $T - t$; if $> 1$, gradients explode. **LSTMs** resolve vanishing gradients by maintaining an additive cell state $\mathbf{c}_t$ guarded by sigmoid **forget**, **input**, and **output** gates:
+
+$$\mathbf{f}_t = \sigma(\mathbf{W}_f \mathbf{x}_t + \mathbf{U}_f \mathbf{h}_{t-1} + \mathbf{b}_f), \qquad \mathbf{c}_t = \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t$$
+
+Because $\frac{\partial \mathbf{c}_t}{\partial \mathbf{c}_{t-1}} = \mathbf{f}_t + \dots$ bypasses matrix multiplication whenever $\mathbf{f}_t \approx \mathbf{1}$, information persists over hundreds of steps (**Constant Error Carousel**), though sequential dependence on $\mathbf{h}_{t-1}$ still prevents full time-parallel training unlike Transformers.
+
+---
 
 ## 4. Interactive Encoder vs. Decoder Masking Blueprint
 
+Contrast bidirectional encoder representations (like BERT / Vision encoders) against strictly causal decoder autoregression.
+
 <ArchitectureComparisonVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 5. Implementation: ResNet, ConvNeXt & Explicit LSTM Cell
+
+<CodeTabs
+	tabs={[
+		{ label: 'ResNet & ConvNeXt (PyTorch)', language: 'python', filename: 'conv_blocks.py', code: resnetConvnextCode },
+		{ label: 'LSTM Cell (PyTorch)', language: 'python', filename: 'lstm_cell.py', code: lstmCellCode }
+	]}
+/>

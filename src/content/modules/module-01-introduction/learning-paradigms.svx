@@ -1,41 +1,111 @@
 ---
 title: "Problem Paradigms: Supervised to Hybrid"
 description: "Formal definitions of supervised, unsupervised, self-supervised, reinforcement, and hybrid regimes."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+order: 2
+estimatedMinutes: 25
+difficulty: Foundational
+tags: ["Supervised", "Unsupervised", "Self-Supervised", "Reinforcement", "Semi-Supervised"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import LearningParadigmsVisualizer from '#lib/components/widgets/LearningParadigmsVisualizer.svelte';
+
+	const supervisedVsSelfSupCode = `import torch
+import torch.nn.functional as F
+
+def supervised_erm_step(model, x: torch.Tensor, y: torch.Tensor, weight_decay: float = 1e-4):
+    """Empirical Risk Minimization with explicit human-annotated labels y."""
+    logits = model(x)
+    data_loss = F.cross_entropy(logits, y)
+    l2_penalty = sum(p.pow(2).sum() for p in model.parameters())
+    return data_loss + weight_decay * l2_penalty
+
+def self_supervised_masked_step(model, tokens: torch.Tensor, mask_token_id: int, mask_prob: float = 0.15):
+    """Generate supervisory targets directly from raw unlabeled tokens via masking."""
+    mask = torch.rand_like(tokens.float()) < mask_prob
+    corrupted = torch.where(mask, torch.full_like(tokens, mask_token_id), tokens)
+    logits = model(corrupted)
+    targets = torch.where(mask, tokens, torch.full_like(tokens, -100))
+    return F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1), ignore_index=-100)`;
+
+	const semiSupervisedCode = `import torch
+import torch.nn.functional as F
+
+def pseudo_label_loss(model, x_labeled, y_labeled, x_unlabeled, tau: float = 0.95):
+    """Hybrid semi-supervised learning (FixMatch-style confidence thresholding)."""
+    sup_loss = F.cross_entropy(model(x_labeled), y_labeled)
+
+    with torch.no_grad():
+        probs = F.softmax(model(x_unlabeled), dim=-1)
+        max_probs, pseudo_y = probs.max(dim=-1)
+        confident_mask = max_probs >= tau
+
+    if confident_mask.any():
+        unsup_loss = F.cross_entropy(model(x_unlabeled[confident_mask]), pseudo_y[confident_mask])
+    else:
+        unsup_loss = torch.tensor(0.0, device=x_labeled.device)
+    return sup_loss + unsup_loss`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of problem paradigms: supervised to hybrid.
+Machine learning algorithms differ primarily in **what feedback signal** is available per sample and **how the data distribution generates that signal**. Formalize the five major learning paradigms—Supervised, Unsupervised, Self-Supervised, Reinforcement, and Hybrid—under one unified optimization lens.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Empirical Risk Minimization (Supervised Learning)
 
-$$\min_\theta \frac{1}{N} \sum_{i=1}^N \ell(f_\theta(x_i), y_i) + \lambda \Omega(\theta)$$
+Given a dataset of labeled pairs $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N \sim \mathcal{P}(\mathbf{x}, y)$, **Supervised Learning** seeks a hypothesis $f_\theta: \mathcal{X} \to \mathcal{Y}$ minimizing expected population risk $\mathcal{R}(f_\theta) = \mathbb{E}_{(\mathbf{x}, y) \sim \mathcal{P}}[\ell(f_\theta(\mathbf{x}), y)]$. Because $\mathcal{P}$ is unknown, we minimize regularized **Empirical Risk**:
 
-## 2. Taxonomy of Learning Regimes
+$$\min_\theta \; \frac{1}{N} \sum_{i=1}^N \ell\big(f_\theta(\mathbf{x}_i),\, y_i\big) + \lambda \Omega(\theta)$$
 
-We classify machine learning paradigms based on the structure of feedback signals available during optimization: fully labeled pairs $\mathcal{D} = \{(x_i, y_i)\}$, unlabeled observations $\mathcal{D} = \{x_i\}$, and environmental scalar rewards $r_t$.
+* **Regression** ($\mathcal{Y} \subseteq \mathbb{R}^k$): Squared error, Huber loss, or negative Gaussian log-likelihood.
+* **Classification** ($\mathcal{Y} = \{1, \dots, K\}$): Cross-entropy, hinge loss, or focal loss.
 
-## 3. Self-Supervised & Foundation Models
+---
 
-Modern frontier models generate pretext supervisory signals directly from raw unlabeled data, converting vast corpora into dense predictive tasks before downstream task adaptation.
+## 2. Unsupervised & Self-Supervised Learning
 
+When labels $y_i$ are absent ($\mathcal{D} = \{\mathbf{x}_i\}_{i=1}^N$), models must extract intrinsic structure from $\mathcal{P}(\mathbf{x})$ alone:
+
+* **Unsupervised Learning** models density $p_\theta(\mathbf{x})$, clusters latent partitions (K-Means, GMMs), or projects onto low-dimensional manifolds (PCA, UMAP) without an explicit prediction target.
+* **Self-Supervised Learning (SSL)** converts unlabeled data into massive supervised tasks by manufacturing **pretext targets** directly from $\mathbf{x}$: predicting masked patches/tokens ($p(\mathbf{x}_{\text{mask}} \mid \mathbf{x}_{\text{vis}})$), autoregressive next-token prediction ($p(x_t \mid x_{<t})$), or maximizing agreement across augmented views (**SimCLR / DINO**).
+
+<Callout type="proof" title="Why Pre-Training + Adaptation Scales">
+Human annotation budgets scale linearly with labeling hours, whereas self-supervised web/sensor data is orders of magnitude larger. Pre-training a shared representation $\phi_\theta(\mathbf{x})$ via SSL compresses general world structure before task-specific heads require only $O(10^2\text{–}10^4)$ labeled samples.
+</Callout>
+
+---
+
+## 3. Reinforcement & Hybrid Multi-Paradigm Learning
+
+In **Reinforcement Learning (RL)**, an agent acts inside a dynamic environment $(s_t, a_t) \mapsto (r_t, s_{t+1})$. Unlike supervised labels, scalar rewards $r_t$ are **delayed**, **partial** (bandit feedback only evaluates the chosen action $a_t$), and **non-stationary** because state visitation $d^\pi(s)$ shifts as policy $\pi_\theta$ updates:
+
+$$\max_\theta \; \mathbb{E}_{\tau \sim \pi_\theta} \left[ \sum_{t=0}^T \gamma^t r(s_t, a_t) \right]$$
+
+**Hybrid Paradigms** combine these signals cleanly:
+
+* **Semi-Supervised Learning** pairs a small labeled core $\mathcal{D}_L$ with abundant unlabeled examples $\mathcal{D}_U$ via consistency regularization and confidence-gated pseudo-labeling.
+* **Active Learning** queries a human oracle selectively on high-uncertainty points.
+* **Post-Training Alignment (SFT $\to$ RLHF/GRPO)** blends next-token SSL pre-training, supervised demonstrations, and reward-driven RL exploration.
+
+---
 
 ## 4. Interactive Paradigm Visualizer
 
+Explore how supervised decision boundaries differ geometrically from unsupervised density clustering on the same underlying distribution.
+
 <LearningParadigmsVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 5. Implementation: ERM, Self-Supervised Masking & Pseudo-Labeling
+
+<CodeTabs
+	tabs={[
+		{ label: 'Supervised vs. Self-Supervised', language: 'python', filename: 'paradigms_pytorch.py', code: supervisedVsSelfSupCode },
+		{ label: 'Hybrid Semi-Supervised', language: 'python', filename: 'semi_supervised.py', code: semiSupervisedCode }
+	]}
+/>

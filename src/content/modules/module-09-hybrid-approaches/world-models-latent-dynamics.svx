@@ -1,36 +1,100 @@
 ---
 title: "World Models & Latent Dynamics"
-description: "Latent dynamics modeling (DreamerV3, MuZero) and intrinsic curiosity exploration in model-based RL."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+description: "Recurrent State-Space Models (DreamerV3), Symlog compression, MuZero value-equivalent latent planning, and compounding rollout drift."
+order: 3
+estimatedMinutes: 40
+difficulty: Frontier
+tags: ["World Models", "DreamerV3", "MuZero", "Model-Based RL", "RSSM", "Latent Planning"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const rssmImaginationCode = `import torch
+import torch.nn as nn
+
+def symlog(x: torch.Tensor) -> torch.Tensor:
+    """DreamerV3 symmetric log compression handling rewards spanning orders of magnitude."""
+    return torch.sign(x) * torch.log1p(torch.abs(x))
+
+class LatentImaginationRollout(nn.Module):
+    """Roll out H imagined future trajectories strictly inside compact latent RSSM space."""
+    def __init__(self, state_dim: int, action_dim: int, hidden_dim: int = 128):
+        super().__init__()
+        self.gru = nn.GRUCell(state_dim + action_dim, hidden_dim)
+        self.prior_head = nn.Linear(hidden_dim, 2 * state_dim)  # mean, log_std
+        self.reward_head = nn.Linear(hidden_dim + state_dim, 1)
+
+    def imagine(self, h0: torch.Tensor, z0: torch.Tensor, actor, horizon: int = 15):
+        h, z = h0, z0
+        imagined_rewards = []
+        for _ in range(horizon):
+            feat = torch.cat([h, z], dim=-1)
+            action = actor(feat)
+            h = self.gru(torch.cat([z, action], dim=-1), h)
+            mean, log_std = self.prior_head(h).chunk(2, dim=-1)
+            z = mean + torch.exp(log_std) * torch.randn_like(mean)
+            imagined_rewards.append(self.reward_head(torch.cat([h, z], dim=-1)))
+        return torch.stack(imagined_rewards, dim=0)`;
+
+	const muzeroStepCode = `def muzero_latent_unroll(dynamics_fn, prediction_fn, root_state, action_seq):
+    """
+    MuZero unrolls K latent steps predicting ONLY policy, value, and immediate reward—
+    avoiding costly pixel reconstruction during planning.
+    """
+    state = root_state
+    trajectory = []
+    for action in action_seq:
+        next_state, reward = dynamics_fn(state, action)
+        policy_logits, value = prediction_fn(next_state)
+        trajectory.append((reward, policy_logits, value))
+        state = next_state
+    return trajectory`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of world models & latent dynamics.
+Model-free RL requires millions of expensive real-world environment frames because every policy update learns purely by trial and error. **World Models** learn a compact simulator inside latent neural space—allowing agents to imagine thousands of futures per second before acting.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Latent State-Space Modeling (RSSM)
 
-$$s_t \sim p_\theta(s_t \mid s_{t-1}, a_{t-1}, x_t), \quad \hat{x}_t \sim q_\phi(\hat{x}_t \mid s_t)$$
+Predicting future high-resolution pixels directly ($p(x_{t+1} \mid x_{\le t}, a_t)$) wastes capacity on irrelevant background textures (blowing leaves, clouds) and struggles with stochastic ambiguity. **Dreamer** learns a **Recurrent State-Space Model (RSSM)** combining a deterministic sequence path $h_t$ with a stochastic discrete/continuous latent variable $z_t$:
 
-## 2. Model-Based Planning in Latent Spaces
+$$s_t = (h_t, z_t), \qquad z_t \sim q_\phi(z_t \mid h_t, x_t) \;\; (\text{Posterior}), \qquad \hat{z}_t \sim p_\theta(\hat{z}_t \mid h_t) \;\; (\text{Dynamics Prior})$$
 
-World models train recurrent state-space dynamics models directly from sensory inputs, allowing agents to conduct thousands of simulated rollouts purely within latent imagination.
+Training balances **reconstruction** (pixels/rewards) with **KL Balancing**—encouraging the dynamics prior $p_\theta(\hat{z}_t \mid h_t)$ to predict the encoder posterior $q_\phi$ cleanly without letting representations collapse into trivial constants.
 
-## 3. DreamerV3 & MuZero Mechanics
+---
 
-MuZero combines Monte Carlo Tree Search with learned dynamics, policy, and value functions without reconstructing pixels, dominating complex strategic games.
+## 2. DreamerV3 & MuZero: Planning Without Pixels
 
+Once the world model is trained on replay trajectories, the agent performs **actor–critic RL entirely inside latent imagination** ($H \approx 15$ steps ahead) without stepping the real environment:
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+* **DreamerV3 Scale Robustness**: Replaces brittle reward clipping with symmetric logarithmic target scaling $\operatorname{symlog}(x) = \operatorname{sign}(x)\ln(1 + |x|)$ and two-hot discrete regression, enabling a single hyperparameter set to master Atari, Minecraft, and robotics.
+* **MuZero (Value-Equivalent Planning)**: Drops image decoders completely! MuZero learns a latent transition $(s_k, a_k) \mapsto (s_{k+1}, r_k)$ constrained purely so **Monte Carlo Tree Search (MCTS)** predictions match observed rewards, values, and policies—focusing 100% of capacity on decision-relevant dynamics.
+
+<Callout type="proof" title="Why Value-Equivalent Models Beat Pixel Reconstruction">
+Suppose pixel frames contain $10^7$ bits of noise unrelated to task reward. Pixel MSE forces latent $s_t$ to spend capacity modeling clouds instead of enemy trajectories. Constraining latent transitions strictly against **Bellman value consistency**, reward $r_t$, and policy $\pi_t$ ensures $s_t$ is a minimal sufficient statistic for optimal control.
 </Callout>
+
+---
+
+## 3. Compounding Rollout Error & Horizon Limits
+
+<Callout type="pitfall" title="Compounding Model Drift: O(H² ε) Error Explosion">
+Every 1-step dynamics approximation error $\epsilon$ nudges $\hat{s}_{t+1}$ slightly **off the training manifold**. Feeding $\hat{s}_{t+1}$ recursively back into the transition model pushes subsequent predictions further out-of-distribution—compounding trajectory return error quadratically as $O(H^2 \epsilon)$ in horizon $H$. Production model-based agents cap imagination horizons ($H \le 15$) or bootstrap terminal values with a learned critic $V(\hat{s}_{t+H})$.
+</Callout>
+
+---
+
+## 4. Implementation: RSSM Latent Imagination & MuZero Unroll
+
+<CodeTabs
+	tabs={[
+		{ label: 'RSSM Imagination (PyTorch)', language: 'python', filename: 'rssm_dreamer.py', code: rssmImaginationCode },
+		{ label: 'MuZero Unroll Loop', language: 'python', filename: 'muzero_unroll.py', code: muzeroStepCode }
+	]}
+/>

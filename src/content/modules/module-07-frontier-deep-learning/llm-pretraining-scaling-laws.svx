@@ -1,7 +1,7 @@
 ---
 title: "LLM Pre-Training, Tokenization & Scaling Laws"
 description: "Byte-Pair Encoding (BPE), causal next-token prediction, context window extrapolation, Chinchilla compute-optimal scaling laws, and 3D parallelism."
-order: 2
+order: 3
 estimatedMinutes: 45
 difficulty: Frontier
 tags: ["Pre-Training", "Tokenization", "BPE", "Scaling Laws", "Context Window"]

@@ -1,8 +1,8 @@
 ---
 title: "Efficient Architectures: MoE & State-Space Models"
 description: "Sparse Mixture of Experts (MoE routing, auxiliary loss) and Linear Attention / State-Space Models (Mamba)."
-order: 3
-estimatedMinutes: 45
+order: 4
+estimatedMinutes: 40
 difficulty: Frontier
 tags: ["MoE", "Mamba", "State-Space Models", "Linear Attention", "Sparse Routing"]
 ---

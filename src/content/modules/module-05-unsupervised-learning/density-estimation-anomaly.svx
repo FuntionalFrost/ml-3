@@ -1,36 +1,110 @@
 ---
 title: "Density Estimation & Anomaly Detection"
-description: "Gaussian Mixture Models, Expectation-Maximization (EM), and Isolation Forests."
-order: 1
+description: "Gaussian Mixture Models, Expectation-Maximization (EM) ELBO derivation, covariance collapse guards, and Isolation Forests."
+order: 3
 estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+difficulty: Advanced
+tags: ["GMM", "EM Algorithm", "Density Estimation", "Anomaly Detection", "Isolation Forests"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const gmmEmCode = `import numpy as np
+
+def gmm_e_step(X: np.ndarray, weights: np.ndarray, means: np.ndarray, vars_diag: np.ndarray) -> np.ndarray:
+    """Compute posterior cluster responsibilities gamma_ik in log-space."""
+    n, d = X.shape
+    k = len(weights)
+    log_resp = np.zeros((n, k))
+    for j in range(k):
+        diff = X - means[j]
+        log_det = np.sum(np.log(vars_diag[j] + 1e-6))
+        mahal = np.sum((diff ** 2) / (vars_diag[j] + 1e-6), axis=1)
+        log_resp[:, j] = np.log(weights[j] + 1e-12) - 0.5 * (d * np.log(2.0 * np.pi) + log_det + mahal)
+    max_log = np.max(log_resp, axis=1, keepdims=True)
+    resp = np.exp(log_resp - max_log)
+    return resp / np.sum(resp, axis=1, keepdims=True)
+
+def gmm_m_step(X: np.ndarray, resp: np.ndarray, reg_covar: float = 1e-6):
+    """Exact closed-form M-step parameter updates with diagonal variance regularization."""
+    n_k = resp.sum(axis=0) + 1e-12
+    weights = n_k / len(X)
+    means = (resp.T @ X) / n_k[:, None]
+    vars_diag = np.zeros_like(means)
+    for j in range(len(weights)):
+        diff = X - means[j]
+        vars_diag[j] = np.sum(resp[:, j:j+1] * (diff ** 2), axis=0) / n_k[j] + reg_covar
+    return weights, means, vars_diag`;
+
+	const isolationForestCode = `from sklearn.ensemble import IsolationForest
+from sklearn.mixture import GaussianMixture
+
+# Density estimation via Gaussian Mixture Model (log-likelihood thresholding)
+gmm = GaussianMixture(n_components=4, covariance_type="full", reg_covar=1e-5, random_state=42)
+gmm.fit(X_train)
+log_densities = gmm.score_samples(X_test)
+
+# Non-parametric path-length isolation for tabular outlier scoring
+iso = IsolationForest(n_estimators=200, contamination=0.02, random_state=42)
+preds = iso.fit_predict(X_train)  # -1 = anomaly, +1 = inlier`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of density estimation & anomaly detection.
+Generative **density estimation** models $P(\mathbf{x})$ explicitly so samples falling in exponentially low-density regions flag anomalies—whereas tree-based **Isolation Forests** exploit a geometric shortcut: outliers sit far from dense modes and require far fewer random splits to isolate.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Gaussian Mixture Models (GMMs)
 
-$$P(x) = \sum_{k=1}^K \pi_k \mathcal{N}(x \mid \mu_k, \Sigma_k), \quad \gamma_{ik} = \frac{\pi_k \mathcal{N}(x_i \mid \mu_k, \Sigma_k)}{\sum_{j=1}^K \pi_j \mathcal{N}(x_i \mid \mu_j, \Sigma_j)}$$
+A **Gaussian Mixture Model** expresses complex multi-modal distributions as a convex combination of $K$ multivariate Gaussians ($\sum_{k=1}^K \pi_k = 1$, $\pi_k \ge 0$):
 
-## 2. Gaussian Mixture Models & The EM Algorithm
+$$p(\mathbf{x} \mid \boldsymbol{\theta}) = \sum_{k=1}^K \pi_k\, \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)$$
 
-The Expectation-Maximization algorithm alternates between computing posterior responsibilities $\gamma_{ik}$ in the E-step and updating cluster parameters $(\pi_k, \mu_k, \Sigma_k)$ in the M-step.
+Unlike K-Means (hard assignments, spherical variance), GMMs perform **soft probabilistic clustering** and learn full elliptical covariance matrices $\boldsymbol{\Sigma}_k$.
 
-## 3. Isolation Forests for Anomaly Detection
+Because the log-likelihood $\ell(\boldsymbol{\theta}) = \sum_{i=1}^N \log \left(\sum_{k=1}^K \pi_k \mathcal{N}(\mathbf{x}_i \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)\right)$ places a sum *inside* the logarithm, direct differentiation yields coupled equations with no closed-form solution.
 
-Anomalies are few and topologically distinct. Random axis splits isolate anomalous points much closer to the root of randomized isolation trees.
+---
 
+## 2. Expectation–Maximization (EM) & Monotonic Convergence
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+Introduce discrete latent cluster indicators $z_i \in \{1, \dots, K\}$. For any distribution $q(z_i)$, Jensen's inequality gives a tight lower bound (the **ELBO**):
+
+<Callout type="proof" title="EM Algorithm Monotonic Ascent Proof">
+$$\log p(\mathbf{x}_i \mid \boldsymbol{\theta}) = \log \sum_{k=1}^K q(z_i = k)\,\frac{p(\mathbf{x}_i, z_i = k \mid \boldsymbol{\theta})}{q(z_i = k)} \ge \sum_{k=1}^K q(z_i = k) \log \frac{p(\mathbf{x}_i, z_i = k \mid \boldsymbol{\theta})}{q(z_i = k)}$$
+
+* **E-Step (Tighten the Bound)**: Setting $q(z_i = k) = p(z_i = k \mid \mathbf{x}_i, \boldsymbol{\theta}^{(t)}) = \gamma_{ik}$ turns Jensen's inequality into an **exact equality** at $\boldsymbol{\theta}^{(t)}$:
+  $$\gamma_{ik} = \frac{\pi_k \mathcal{N}(\mathbf{x}_i \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)}{\sum_{j=1}^K \pi_j \mathcal{N}(\mathbf{x}_i \mid \boldsymbol{\mu}_j, \boldsymbol{\Sigma}_j)}$$
+* **M-Step (Maximize the Surrogate)**: Maximizing the lower bound over $(\pi_k, \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)$ yields exact closed-form updates weighted by effective counts $N_k = \sum_{i=1}^N \gamma_{ik}$:
+  $$\boldsymbol{\mu}_k^{\text{new}} = \frac{1}{N_k}\sum_{i=1}^N \gamma_{ik}\mathbf{x}_i, \qquad \boldsymbol{\Sigma}_k^{\text{new}} = \frac{1}{N_k}\sum_{i=1}^N \gamma_{ik}(\mathbf{x}_i - \boldsymbol{\mu}_k^{\text{new}})(\mathbf{x}_i - \boldsymbol{\mu}_k^{\text{new}})^\top$$
+
+Since E makes the bound tangent to $\ell(\boldsymbol{\theta}^{(t)})$ and M strictly cannot lower that bound, **$\ell(\boldsymbol{\theta}^{(t+1)}) \ge \ell(\boldsymbol{\theta}^{(t)})$ at every step**.
 </Callout>
+
+<Callout type="pitfall" title="Covariance Singularity Collapse in MLE GMMs">
+If a single Gaussian component collapses onto one isolated point ($\boldsymbol{\mu}_k = \mathbf{x}_i$), letting $|\boldsymbol{\Sigma}_k| \to 0$ drives the likelihood density $\mathcal{N}(\mathbf{x}_i \mid \mathbf{x}_i, \boldsymbol{\Sigma}_k) \to +\infty$! Always add diagonal covariance regularization `reg_covar` ($\boldsymbol{\Sigma}_k + \epsilon \mathbf{I}$) or place a Wishart MAP prior.
+</Callout>
+
+---
+
+## 3. Isolation Forests for High-Dimensional Outliers
+
+Density estimation scales poorly into dozens of correlated dimensions. **Isolation Forests** (Liu et al., 2008) invert the problem: construct an ensemble of random binary trees (*iTrees*) that repeatedly pick a random feature $j$ and random uniform split threshold between $[\min, \max]$.
+
+Anomalies are few and topologically isolated, yielding exponentially shorter expected root-to-leaf path lengths $\mathbb{E}[h(\mathbf{x})]$. Normalizing by the average unsuccessful BST search length $c(n) = 2H(n-1) - \frac{2(n-1)}{n}$ produces an interpretable anomaly score in $[0, 1]$:
+
+$$s(\mathbf{x}, n) = 2^{-\frac{\mathbb{E}[h(\mathbf{x})]}{c(n)}} \qquad \Big(s \to 1 \implies \text{anomaly},\; s < 0.5 \implies \text{inlier}\Big)$$
+
+---
+
+## 4. Implementation: Log-Space GMM EM & Isolation Forest
+
+<CodeTabs
+	tabs={[
+		{ label: 'GMM EM (NumPy)', language: 'python', filename: 'gmm_em.py', code: gmmEmCode },
+		{ label: 'Scikit-Learn GMM & iForest', language: 'python', filename: 'anomaly_sklearn.py', code: isolationForestCode }
+	]}
+/>

@@ -1,41 +1,107 @@
 ---
 title: "Probability Foundations & Bayes' Theorem"
-description: "Probability spaces, Bayes theorem, conjugate priors, and Naive Bayes."
+description: "Probability spaces, Bayes' theorem, Base Rate Fallacy, conjugate priors (Beta-Binomial), and Naive Bayes in log-space."
 order: 1
 estimatedMinutes: 30
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["Bayes Theorem", "Conjugate Priors", "Naive Bayes", "Base Rate Fallacy"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import BayesPopulationVisualizer from '#lib/components/widgets/BayesPopulationVisualizer.svelte';
+
+	const naiveBayesCode = `import numpy as np
+
+class MultinomialNaiveBayes:
+    """Multinomial Naive Bayes in log-space with Laplace smoothing alpha."""
+    def __init__(self, alpha: float = 1.0):
+        self.alpha = alpha
+
+    def fit(self, X_counts: np.ndarray, y: np.ndarray):
+        classes = np.unique(y)
+        n_classes, n_features = len(classes), X_counts.shape[1]
+        self.log_priors = np.zeros(n_classes)
+        self.log_likelihoods = np.zeros((n_classes, n_features))
+
+        for idx, c in enumerate(classes):
+            X_c = X_counts[y == c]
+            self.log_priors[idx] = np.log(len(X_c) / len(y))
+            smoothed = X_c.sum(axis=0) + self.alpha
+            self.log_likelihoods[idx] = np.log(smoothed / smoothed.sum())
+        return self
+
+    def predict(self, X_counts: np.ndarray) -> np.ndarray:
+        # Log-posterior proportional to log P(y) + sum_j x_j log P(j | y)
+        log_post = self.log_priors + X_counts @ self.log_likelihoods.T
+        return np.argmax(log_post, axis=1)`;
+
+	const conjugateUpdateCode = `def beta_binomial_update(alpha_prior: float, beta_prior: float, heads: int, trials: int):
+    """Closed-form Bayesian posterior parameters for Bernoulli coin flips."""
+    alpha_post = alpha_prior + heads
+    beta_post = beta_prior + (trials - heads)
+    posterior_mean = alpha_post / (alpha_post + beta_post)
+    return alpha_post, beta_post, posterior_mean`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of probability foundations & bayes' theorem.
+Every Bayesian method updates structured prior beliefs $P(\theta)$ with empirical likelihood $P(\mathcal{D} \mid \theta)$ to quantify posterior parameter uncertainty $P(\theta \mid \mathcal{D})$. Master **Bayes' Theorem**, why human intuition gets fooled by **Base Rates**, **conjugate prior** closed forms, and **Naive Bayes**.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Probability Axioms & Bayes' Theorem
 
-$$P(\theta \mid \mathcal{D}) = \frac{P(\mathcal{D} \mid \theta) P(\theta)}{P(\mathcal{D})} = \frac{P(\mathcal{D} \mid \theta) P(\theta)}{\int P(\mathcal{D} \mid \theta') P(\theta') \, d\theta'}$$
+From the product rule $P(A, B) = P(A \mid B)P(B) = P(B \mid A)P(A)$, inverting conditional probability yields **Bayes' Theorem** for parameter vector $\theta$ given observed data $\mathcal{D}$:
 
-## 2. Bayesian Inference Foundation
+$$P(\theta \mid \mathcal{D}) = \frac{P(\mathcal{D} \mid \theta)\, P(\theta)}{P(\mathcal{D})} = \frac{P(\mathcal{D} \mid \theta)\, P(\theta)}{\int P(\mathcal{D} \mid \theta')\, P(\theta')\, d\theta'}$$
 
-Bayes' theorem updates subjective prior beliefs $P(\theta)$ in light of observed empirical evidence $\mathcal{D}$ to compute the posterior density $P(\theta \mid \mathcal{D})$.
+The marginal likelihood $P(\mathcal{D})$ acts purely as a normalizing constant so the posterior integrates to $1$: $\text{Posterior} \propto \text{Likelihood} \times \text{Prior}$. When predicting on a new test input $x^*$, full Bayesian inference **marginalizes** over parameter uncertainty rather than plugging in a single point estimate:
 
-## 3. The Conditional Independence Assumption in Naive Bayes
+$$P(x^* \mid \mathcal{D}) = \int P(x^* \mid \theta)\, P(\theta \mid \mathcal{D})\, d\theta$$
 
-By assuming features are mutually independent conditioned on class label $y$, the intractable joint likelihood factors as $P(x_1, \dots, x_d \mid y) = \prod_{j=1}^d P(x_j \mid y)$.
+---
 
+## 2. Conjugate Priors: Analytical Posterior Updates
+
+For most likelihood–prior pairs, the denominator integral $P(\mathcal{D})$ is intractable. A prior $P(\theta)$ is **conjugate** to likelihood $P(\mathcal{D} \mid \theta)$ whenever the resulting posterior $P(\theta \mid \mathcal{D})$ belongs to the **exact same parametric family**.
+
+<Callout type="proof" title="Beta–Binomial Conjugacy Proof">
+Suppose $k$ successes occur in $n$ independent Bernoulli trials with probability $\theta \sim \operatorname{Beta}(\alpha, \beta)$:
+
+$$P(\theta \mid k, n) \propto \underbrace{\theta^k (1 - \theta)^{n - k}}_{\text{Binomial Likelihood}} \cdot \underbrace{\theta^{\alpha - 1}(1 - \theta)^{\beta - 1}}_{\text{Beta Prior}} = \theta^{(\alpha + k) - 1} (1 - \theta)^{(\beta + n - k) - 1}$$
+
+By recognizing the kernel of the Beta density, the exact posterior is $\operatorname{Beta}(\alpha + k,\; \beta + n - k)$. Prior parameters $(\alpha, \beta)$ literally act as **pseudo-counts** accumulated before seeing data! Similarly, **Dirichlet** is conjugate to Multinomial counts, and **Normal–Inverse-Wishart** is conjugate to multivariate Gaussians.
+</Callout>
+
+---
+
+## 3. Generative Classification: Naive Bayes in Log-Space
+
+Given input features $\mathbf{x} = (x_1, \dots, x_d)$, **Naive Bayes** assumes features are conditionally independent given class label $y$:
+
+$$P(\mathbf{x} \mid y) = \prod_{j=1}^d P(x_j \mid y) \implies \log P(y \mid \mathbf{x}) = \log P(y) + \sum_{j=1}^d \log P(x_j \mid y) - \text{const}$$
+
+<Callout type="pitfall" title="Underflow & Zero-Probability Collapse">
+Multiplying hundreds of tiny probabilities $\prod_{j=1}^{500} P(x_j \mid y)$ underflows IEEE `float64` to `0.0`, and a single unseen word $P(x_j \mid y) = 0$ wipes out the entire class posterior! Always work in **log-space** and apply **Laplace (additive $\alpha$)** smoothing.
+</Callout>
+
+---
 
 ## 4. Interactive Base Rate Fallacy Simulator
 
+Adjust disease prevalence (base rate), sensitivity, and false-positive rate to see why even a 99%-accurate test produces mostly false positives when the prior base rate is rare.
+
 <BayesPopulationVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 5. Implementation: Log-Space Multinomial Naive Bayes & Beta Update
+
+<CodeTabs
+	tabs={[
+		{ label: 'Multinomial Naive Bayes (NumPy)', language: 'python', filename: 'naive_bayes.py', code: naiveBayesCode },
+		{ label: 'Conjugate Beta-Binomial', language: 'python', filename: 'conjugate_prior.py', code: conjugateUpdateCode }
+	]}
+/>

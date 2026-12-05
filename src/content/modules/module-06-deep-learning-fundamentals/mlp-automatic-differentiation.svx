@@ -2,7 +2,7 @@
 title: "MLPs & Reverse-Mode Autodiff"
 description: "Computational graphs, topological sorting, Vector-Jacobian Products (VJPs), and a from-scratch micro-autograd engine."
 order: 1
-estimatedMinutes: 45
+estimatedMinutes: 35
 difficulty: Intermediate
 tags: ["MLP", "Autodiff", "Backpropagation", "VJPs", "Computational Graphs"]
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Generative Models: Latent Diffusion & Flow Matching"
 description: "DDPM forward/reverse stochastic differential equations, classifier-free guidance, and Rectified Flow matching."
-order: 4
+order: 5
 estimatedMinutes: 45
 difficulty: Frontier
 tags: ["Diffusion", "DDPM", "Flow Matching", "Rectified Flow", "Classifier-Free Guidance"]

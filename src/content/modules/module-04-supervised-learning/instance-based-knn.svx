@@ -1,41 +1,105 @@
 ---
 title: "Instance-Based Learning & Metric Spaces"
-description: "k-NN asymptotic error bounds, Minkowski distances, KD-Trees, Ball-Trees, and dimensionality curse."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+description: "k-NN asymptotic error bounds, Minkowski distances, KD-Trees, Ball-Trees, approximate nearest neighbors (HNSW), and the curse of dimensionality."
+order: 3
+estimatedMinutes: 25
+difficulty: Foundational
+tags: ["k-NN", "Metric Spaces", "Curse of Dimensionality", "KD-Tree", "HNSW"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import ParametricVsKnnVisualizer from '#lib/components/widgets/ParametricVsKnnVisualizer.svelte';
+
+	const knnNumpyCode = `import numpy as np
+
+def predict_knn(X_train: np.ndarray, y_train: np.ndarray, X_query: np.ndarray, k: int = 5) -> np.ndarray:
+    """Vectorized exact k-NN classification via squared Euclidean distances."""
+    # ||a - b||^2 = ||a||^2 + ||b||^2 - 2 a^T b
+    sq_q = np.sum(X_query ** 2, axis=1, keepdims=True)
+    sq_tr = np.sum(X_train ** 2, axis=1)
+    dists = np.maximum(0.0, sq_q + sq_tr - 2.0 * (X_query @ X_train.T))
+
+    nn_idx = np.argpartition(dists, kth=k - 1, axis=1)[:, :k]
+    nn_labels = y_train[nn_idx]
+    return np.array([np.bincount(row).argmax() for row in nn_labels])`;
+
+	const concentrationCode = `import numpy as np
+
+rng = np.random.default_rng(42)
+for d in [2, 10, 100, 1000]:
+    X = rng.uniform(0.0, 1.0, size=(500, d))
+    q = rng.uniform(0.0, 1.0, size=(1, d))
+    dists = np.linalg.norm(X - q, axis=1)
+    ratio = (dists.max() - dists.min()) / dists.min()
+    print(f"dim={d:4d} | relative spread (d_max - d_min)/d_min = {ratio:.4f}")`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of instance-based learning & metric spaces.
+Instead of fitting global weight parameters $\theta$, **non-parametric** $k$-Nearest Neighbors stores the training corpus itself and classifies queries by local geometry. Understand the **Cover–Hart asymptotic error guarantee**, why $L_p$ distances break in high dimensions, and how **ANN indices** scale retrieval to billions of vectors.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Non-Parametric Inference & Minkowski Metrics
 
-$$R^* \le R(1\text{-NN}) \le 2 R^* (1 - R^*)$$
+Given metric space $(\mathbb{R}^d, d_p)$, the **$k$-Nearest Neighbors ($k$-NN)** classifier computes the $k$ closest training points $\mathcal{N}_k(\mathbf{x})$ under the **Minkowski $L_p$ norm** (or cosine distance $\mathbf{1} - \frac{\mathbf{u}^\top\mathbf{v}}{\|\mathbf{u}\|\|\mathbf{v}\|}$):
 
-## 2. Cover-Hart Asymptotic Theoretical Guarantees
+$$d_p(\mathbf{u}, \mathbf{v}) = \left(\sum_{j=1}^d |u_j - v_j|^p\right)^{1/p}$$
 
-As sample size $N \to \infty$, the risk of the simple 1-Nearest Neighbor classifier is bounded by at most twice the optimal Bayes error rate $R^*$.
+* **$p = 1$ (Manhattan)** promotes axis-aligned sparsity and outlier robustness.
+* **$p = 2$ (Euclidean)** induces isotropic Voronoi cells in $1$-NN.
+* **$k$ controls the bias–variance tradeoff**: $k=1$ yields jagged zero-bias, high-variance boundaries; growing $k$ smooths boundaries toward local class priors.
 
-## 3. The Curse of Dimensionality & Spatial Partitioning
+---
 
-In high-dimensional spaces ($d > 50$), distance concentration causes all pairwise Euclidean distances to become uniformly equidistant, breaking naive nearest neighbor search.
+## 2. Cover–Hart Asymptotic Error Guarantee
 
+<Callout type="proof" title="Theorem: Asymptotic 1-NN Risk Bound (Cover & Hart, 1967)">
+Let $R^*$ denote the irreducible **Bayes optimal error rate** achievable by knowing true posterior $\eta(\mathbf{x}) = P(Y = 1 \mid \mathbf{x})$, so $r^*(\mathbf{x}) = \min\{\eta(\mathbf{x}), 1 - \eta(\mathbf{x})\}$.
 
-## 4. Interactive Parametric vs. k-NN Simulator
+As $N \to \infty$, the nearest neighbor $\mathbf{x}' \to \mathbf{x}$ almost surely. Given independent labels at $\mathbf{x}$ and $\mathbf{x}'$, $1$-NN errs whenever $\mathbf{x}$ and $\mathbf{x}'$ take opposite labels:
+
+$$r_{1\text{-NN}}(\mathbf{x}) = \eta(\mathbf{x})(1 - \eta(\mathbf{x})) + (1 - \eta(\mathbf{x}))\eta(\mathbf{x}) = 2 r^*(\mathbf{x})(1 - r^*(\mathbf{x}))$$
+
+Taking expectations via Jensen's inequality gives the classic sandwich bound:
+
+$$R^* \;\le\; R(1\text{-NN}) \;\le\; 2 R^*(1 - R^*) \;\le\; 2 R^*$$
+
+Remarkably, in the infinite-data limit, plain $1$-NN already achieves at worst **twice** the Bayes optimal error rate!
+</Callout>
+
+---
+
+## 3. The Curse of Dimensionality & Spatial Indexing
+
+In low dimensions ($d \le 20$), **KD-Trees** and **Ball-Trees** prune subtrees in $O(\log N)$ query time. As $d$ grows ($d \ge 50$):
+
+1. **Exponential Sample Sparsity**: Covering a $d$-dimensional unit hypercube at spacing $0.1$ requires $10^d$ samples. Nearest neighbors sit far away, invalidating local smoothness.
+2. **Distance Concentration**: By the Law of Large Numbers across $d$ independent coordinates, $\frac{d_{\max}(\mathbf{x}) - d_{\min}(\mathbf{x})}{d_{\min}(\mathbf{x})} \xrightarrow{d \to \infty} 0$. Every point becomes nearly equidistant, forcing KD-Trees to degrade to $O(N)$ brute-force scans.
+
+In vector databases (dense embeddings with $d = 768\text{–}4096$), exact tree search is replaced by **Approximate Nearest Neighbor (ANN)** graphs—specifically **HNSW (Hierarchical Navigable Small World)** and **IVF-PQ (Product Quantization)**—trading tiny recall loss for sub-millisecond retrieval.
+
+<Callout type="pitfall" title="Feature Scaling Is Mandatory for k-NN">
+Unlike tree splits, $L_p$ distances weight raw numerical magnitudes quadratically. Always standardize features before $k$-NN—otherwise a feature spanning $[0, 10^5]$ completely silences features spanning $[0, 1]$.
+</Callout>
+
+---
+
+## 4. Interactive Parametric vs. $k$-NN Simulator
+
+Toggle between parametric linear boundaries and non-parametric $k$-NN neighborhoods to see how $k$ governs local flexibility and noise sensitivity.
 
 <ParametricVsKnnVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 5. Implementation: Vectorized $k$-NN & Distance Concentration
+
+<CodeTabs
+	tabs={[
+		{ label: 'Vectorized k-NN (NumPy)', language: 'python', filename: 'knn_vectorized.py', code: knnNumpyCode },
+		{ label: 'Distance Concentration Demo', language: 'python', filename: 'curse_of_dim.py', code: concentrationCode }
+	]}
+/>

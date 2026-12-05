@@ -2,7 +2,7 @@
 title: "Support Vector Machines & Kernel Methods"
 description: "Maximum margin hyperplanes, soft-margin slack variables, KKT dual formulation, and Mercer kernel tricks (RBF, Polynomial)."
 order: 2
-estimatedMinutes: 45
+estimatedMinutes: 35
 difficulty: Advanced
 tags: ["SVM", "Kernels", "Lagrangian Duality", "KKT Conditions", "Mathematical Proof"]
 ---

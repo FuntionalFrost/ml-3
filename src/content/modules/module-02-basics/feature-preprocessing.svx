@@ -1,36 +1,109 @@
 ---
 title: "Preprocessing & Feature Engineering"
-description: "Standardization, MinMax scaling, robust statistics, imputation, and high-cardinality encodings."
+description: "Standardization, MinMax scaling, robust statistics, Yeo-Johnson transforms, missing-data mechanisms, and out-of-fold target encoding."
 order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+estimatedMinutes: 25
+difficulty: Foundational
+tags: ["Feature Engineering", "Scaling", "Imputation", "Target Encoding", "Preprocessing"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const columnTransformerCode = `from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import RobustScaler, OneHotEncoder, PowerTransformer
+
+numeric_pipe = Pipeline([
+    ("imputer", SimpleImputer(strategy="median", add_indicator=True)),  # captures missingness MNAR signal!
+    ("power", PowerTransformer(method="yeo-johnson")),
+    ("scaler", RobustScaler())  # median / IQR resilient to heavy-tailed outliers
+])
+
+categorical_pipe = Pipeline([
+    ("imputer", SimpleImputer(strategy="constant", fill_value="__missing__")),
+    ("ohe", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=0.01))
+])
+
+preprocessor = ColumnTransformer([
+    ("num", numeric_pipe, num_cols),
+    ("cat", categorical_pipe, cat_cols)
+])`;
+
+	const targetEncodingCode = `import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold
+
+def oof_smoothed_target_encode(
+    series: pd.Series,
+    y: np.ndarray,
+    m: float = 10.0,
+    n_splits: int = 5
+) -> np.ndarray:
+    """
+    Out-of-fold Empirical Bayes (m-estimate) target encoding.
+    Prevents rare categories from memorizing training labels.
+    """
+    global_mean = float(np.mean(y))
+    encoded = np.full(len(series), global_mean, dtype=float)
+    kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)
+
+    for tr_idx, val_idx in kf.split(series):
+        stats = pd.DataFrame({"cat": series.iloc[tr_idx], "y": y[tr_idx]}).groupby("cat")["y"].agg(["count", "mean"])
+        smoothed = (stats["count"] * stats["mean"] + m * global_mean) / (stats["count"] + m)
+        encoded[val_idx] = series.iloc[val_idx].map(smoothed).fillna(global_mean).to_numpy()
+    return encoded`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of preprocessing & feature engineering.
+Even optimal optimizers crawl on poorly conditioned feature spaces, and naive missing-value or categorical encodings quietly inject severe bias or label leakage. Master geometric scaling, skew-reducing transforms, missingness mechanisms, and Empirical Bayes target encoding.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Feature Scaling & Loss Surface Conditioning
 
-$$z = \frac{x - \mu}{\sigma}, \quad x_{\text{scaled}} = \frac{x - x_{\min}}{x_{\max} - x_{\min}}$$
+Scale mismatches between features distort distance metrics ($\|\mathbf{x}_i - \mathbf{x}_j\|_2$) in **k-NN / SVMs / K-Means** and stretch gradient descent loss contours into narrow elliptical valleys with huge Hessian condition numbers $\kappa(\mathbf{H}) = \lambda_{\max}/\lambda_{\min}$:
 
-## 2. Mathematical Mechanics of Scaling
+$$z = \frac{x - \mu}{\sigma}, \qquad x_{\text{minmax}} = \frac{x - x_{\min}}{x_{\max} - x_{\min}}, \qquad x_{\text{robust}} = \frac{x - \operatorname{med}(x)}{Q_3(x) - Q_1(x)}$$
 
-Features with vastly divergent scales distort distance metrics in k-NN/SVM and cause ill-conditioned loss contours in gradient-based optimization.
+* **StandardScaler ($z$-score)** preserves outlier tail geometry and centers variance to $1$—ideal for linear models, Ridge/Lasso, PCA, and neural networks.
+* **MinMaxScaler** compresses support strictly into $[0, 1]$, useful for bounded image pixels or sigmoidal inputs, but collapses inliers into a sliver if one extreme outlier inflates $x_{\max}$.
+* **RobustScaler** normalizes via median and Interquartile Range ($\text{IQR} = Q_3 - Q_1$), achieving a $25\%\text{–}50\%$ breakdown point against heavy-tailed outliers.
 
-## 3. Categorical Representations: One-Hot to Target Encodings
+For strongly skewed positive features (income, latency, counts), apply **$\log(1 + x)$** or **Box–Cox / Yeo–Johnson** power transformations prior to linear scaling. Note that **decision trees** are invariant to monotonic univariate transformations and do not require scaling.
 
-High-cardinality variables require smoothed empirical Bayes target encoding with smoothing parameter $m$ to prevent overfitting on rare categories.
+---
 
+## 2. Missing Data Taxonomy (MCAR, MAR, MNAR)
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+Before imputing `NaN` values, classify *why* values are missing:
+
+1. **MCAR (Missing Completely at Random)**: Missingness is independent of both observed and unobserved variables; simple mean/median imputation preserves unbiased expectations.
+2. **MAR (Missing at Random)**: Missingness depends only on observed features (e.g., sensor dropouts correlated with temperature); conditional/iterative imputation (**MICE**) recovers accurate estimates.
+3. **MNAR (Missing Not at Random)**: Missingness depends directly on the unobserved value itself (e.g., high earners skipping salary fields). **Always append a binary missingness indicator flag** (`add_indicator=True`) so the model can learn directly from the absence of a value.
+
+---
+
+## 3. High-Cardinality Categorical Encoding
+
+One-hot encoding a ZIP code or user ID with $C = 50{,}000$ categories creates massive dimensionality explosion and zero-shot overfitting. **Smoothed Empirical Bayes Target Encoding** shrinks each category's sample mean $\bar{y}_c$ toward the global prior mean $\bar{y}$ using smoothing weight $m > 0$:
+
+$$\hat{e}_c = \frac{n_c \bar{y}_c + m \bar{y}}{n_c + m}$$
+
+<Callout type="pitfall" title="Target Encoding Without Out-of-Fold Masking Overfits">
+If you compute $\hat{e}_c$ using the target $y_i$ of row $i$ itself, rare categories ($n_c = 1$) leak their exact label into the feature column! Always compute target-encoding statistics **out-of-fold** during training (or use ordered boosting statistics as in CatBoost).
 </Callout>
+
+---
+
+## 4. Implementation: `ColumnTransformer` & Out-of-Fold Target Encoding
+
+<CodeTabs
+	tabs={[
+		{ label: 'Robust ColumnTransformer', language: 'python', filename: 'preprocessing_pipeline.py', code: columnTransformerCode },
+		{ label: 'Out-of-Fold Target Encoding', language: 'python', filename: 'target_encoding.py', code: targetEncodingCode }
+	]}
+/>

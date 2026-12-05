@@ -2,7 +2,7 @@
 title: "Manifolds & Projections: PCA, t-SNE, UMAP"
 description: "Spectral SVD decomposition in PCA, KL divergence optimization in t-SNE, and fuzzy simplicial sets in UMAP."
 order: 2
-estimatedMinutes: 45
+estimatedMinutes: 40
 difficulty: Advanced
 tags: ["PCA", "t-SNE", "UMAP", "Spectral SVD", "Manifold Learning", "Mathematical Proof"]
 ---

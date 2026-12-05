@@ -1,41 +1,110 @@
 ---
 title: "Evaluation Metrics & Diagnostic Curves"
-description: "Confusion matrix mechanics, ROC-AUC integrals, Precision-Recall balance, Log-Loss, and calibration."
-order: 1
+description: "Confusion matrix metrics, ROC-AUC Mann-Whitney proof, Precision-Recall under class imbalance, Log-Loss, Brier decomposition, and Temperature Scaling calibration."
+order: 3
 estimatedMinutes: 30
 difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+tags: ["Evaluation", "ROC-AUC", "PR-AUC", "Calibration", "Brier Score", "Metrics"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import StructuralRiskVisualizer from '#lib/components/widgets/StructuralRiskVisualizer.svelte';
+
+	const metricsCode = `import numpy as np
+from sklearn.metrics import average_precision_score, roc_auc_score, brier_score_loss
+
+def expected_calibration_error(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
+    """Compute Expected Calibration Error (ECE) across uniform confidence bins."""
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    n = len(y_true)
+    for lo, hi in zip(bins[:-1], bins[1:]):
+        mask = (y_prob >= lo) & (y_prob < hi if hi < 1.0 else y_prob <= hi)
+        if not np.any(mask):
+            continue
+        acc = y_true[mask].mean()
+        conf = y_prob[mask].mean()
+        ece += (mask.sum() / n) * abs(acc - conf)
+    return float(ece)`;
+
+	const temperatureScalingCode = `import torch
+import torch.nn.functional as F
+
+def fit_temperature(val_logits: torch.Tensor, val_labels: torch.Tensor, steps: int = 100) -> float:
+    """
+    Guo et al. (2017) post-hoc Temperature Scaling:
+    Scales logits z / T to minimize validation NLL without changing top-1 accuracy.
+    """
+    log_T = torch.zeros(1, requires_grad=True)
+    opt = torch.optim.LBFGS([log_T], lr=0.05, max_iter=steps)
+
+    def closure():
+        opt.zero_grad()
+        loss = F.cross_entropy(val_logits / log_T.exp(), val_labels)
+        loss.backward()
+        return loss
+
+    opt.step(closure)
+    return float(log_T.exp().item())`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of evaluation metrics & diagnostic curves.
+Accuracy fails catastrophically on imbalanced datasets, and high ROC-AUC still permits dangerously miscalibrated confidence scores. Master threshold-dependent metrics, the probabilistic interpretation of **ROC-AUC vs. PR-AUC**, and **proper scoring rules** for probability calibration.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Confusion Matrix & Asymmetric Costs
 
-$$\text{ROC-AUC} = \int_0^1 \text{TPR}(\text{FPR}^{-1}(t)) \, dt$$
+At any decision threshold $\tau \in (0, 1)$ applied to score $s(\mathbf{x})$, predictions decompose into True/False Positives and Negatives:
 
-## 2. Threshold-Invariant Diagnostics: ROC vs. PR
+$$\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \qquad \text{Recall (TPR)} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \qquad F_\beta = (1 + \beta^2)\frac{\text{Precision} \cdot \text{Recall}}{\beta^2\,\text{Precision} + \text{Recall}}$$
 
-In highly imbalanced datasets, the ROC curve paints an overly optimistic picture because the false positive rate denominator includes the dominant negative class. Precision-Recall curves isolate true performance on rare positive instances.
+Under heavy class skew where false negatives carry severe cost (medical triage) or false positives overwhelm analysts (fraud alerts), tune $\tau$ using empirical cost weights rather than defaulting to $\tau = 0.5$, or summarize all four quadrants with the **Matthews Correlation Coefficient (MCC)**.
 
-## 3. Probabilistic Calibration & Log-Loss
+---
 
-Accurate classification requires well-calibrated probabilities. Brier score and cross-entropy penalize overconfident incorrect predictions.
+## 2. Threshold-Invariant Ranking: ROC-AUC vs. PR-AUC
 
+$$\text{ROC-AUC} = \int_0^1 \text{TPR}\big(\text{FPR}^{-1}(t)\big)\,dt$$
+
+<Callout type="proof" title="Probabilistic Meaning of ROC-AUC (Mann–Whitney U Statistic)">
+ROC-AUC equals the exact probability that a uniformly drawn positive instance receives a strictly higher score than a uniformly drawn negative instance:
+
+$$\text{ROC-AUC} = P\big(s(\mathbf{x}^+) > s(\mathbf{x}^-)\big)$$
+
+Notice an immediate consequence: **ROC-AUC is purely rank-based**. Multiplying every predicted probability by $0.1$ leaves ROC-AUC completely unchanged while ruining probability calibration!
+</Callout>
+
+<Callout type="pitfall" title="Why ROC-AUC Misleads Under Extreme Class Imbalance">
+When positives make up $0.1\%$ of examples ($1{,}000$ negatives per positive), $\text{FPR} = \frac{\text{FP}}{\text{TN} + \text{FP}}$ can stay tiny ($\approx 0.01$) even while generating $10\times$ more false alarms than true positives! **Precision–Recall AUC (PR-AUC / Average Precision)** drops true negatives from the denominator and exposes precision collapse immediately.
+</Callout>
+
+---
+
+## 3. Proper Scoring Rules & Calibration
+
+A classifier is **well-calibrated** when predicted confidence matches empirical accuracy: $P(Y = 1 \mid \hat{p} = p) = p$. **Log-Loss (Cross-Entropy)** and **Brier Score** $\frac{1}{N}\sum_i (\hat{p}_i - y_i)^2$ are *strictly proper scoring rules*—uniquely minimized at the true conditional probability $P(Y \mid \mathbf{x})$.
+
+Modern deep neural networks frequently achieve near-zero classification error while becoming severely **overconfident** (poor Expected Calibration Error, **ECE**). Post-hoc **Temperature Scaling** calibrates logits $z_i / T$ on a held-out validation split using a single scalar $T > 0$, preserving rank ordering and top-1 accuracy while fixing probability calibration.
+
+---
 
 ## 4. Interactive Structural Risk Minimization Simulator
 
+Compare empirical training risk against complexity-penalized upper generalization bounds as capacity grows.
+
 <StructuralRiskVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 5. Implementation: Expected Calibration Error & Temperature Scaling
+
+<CodeTabs
+	tabs={[
+		{ label: 'ECE Metric (NumPy)', language: 'python', filename: 'calibration_metrics.py', code: metricsCode },
+		{ label: 'Temperature Scaling (PyTorch)', language: 'python', filename: 'temperature_scaling.py', code: temperatureScalingCode }
+	]}
+/>

@@ -1,41 +1,96 @@
 ---
 title: "ML Lifecycle & Data Leakage"
-description: "Leakage vectors in preprocessing, temporal split integrity, and ethical considerations."
-order: 1
-estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+description: "Leakage vectors in preprocessing, temporal split integrity, covariate/concept drift, and ethical governance."
+order: 3
+estimatedMinutes: 25
+difficulty: Foundational
+tags: ["Data Leakage", "Validation", "Cross-Validation", "Temporal Splits", "Governance"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
 	import KFoldValidationVisualizer from '#lib/components/widgets/KFoldValidationVisualizer.svelte';
+
+	const leakFreePipelineCode = `from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.linear_model import LogisticRegression
+
+# LEAKY (WRONG): Scaling or feature-selecting on full X before CV leaks fold validation statistics!
+# X_scaled = StandardScaler().fit_transform(X)
+# cross_val_score(clf, X_scaled, y, cv=5)
+
+# LEAK-FREE (CORRECT): Pipeline fits scaler & selector strictly inside each training fold
+pipeline = make_pipeline(
+    StandardScaler(),
+    SelectKBest(f_classif, k=20),
+    LogisticRegression(max_iter=1000)
+)
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+honest_scores = cross_val_score(pipeline, X, y, cv=cv, scoring="roc_auc")`;
+
+	const temporalGroupSplitCode = `from sklearn.model_selection import TimeSeriesSplit, GroupKFold
+
+# Chronological forecasting: NEVER use random K-Fold (leaks future volatility & regime info!)
+tscv = TimeSeriesSplit(n_splits=5, gap=7)  # gap purges overlapping label horizons
+for train_idx, val_idx in tscv.split(X_sorted_by_time):
+    X_tr, X_val = X_sorted_by_time[train_idx], X_sorted_by_time[val_idx]
+
+# Grouped observations (multiple scans per patient, multiple sessions per user):
+# Keeps all records for a single entity strictly on one side of the split
+gkf = GroupKFold(n_splits=5)
+for train_idx, val_idx in gkf.split(X, y, groups=patient_ids):
+    pass`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of ml lifecycle & data leakage.
+The fastest way to ruin a production machine learning deployment is **data leakage**—allowing held-out test information to influence model training, feature normalization, or split boundaries. Learn the taxonomy of leakage vectors and how strict pipeline isolation preserves honest generalization estimates.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Generalization Gap & Leakage Mechanics
 
-$$\mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{test}}}[\ell(f(x), y)] \gg \mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{train}}}[\ell(f(x), y)]$$
+Evaluation assumes held-out samples are drawn independently from the true deployment distribution $\mathcal{D}_{\text{test}}$. When information from $\mathcal{D}_{\text{test}}$ bleeds into training, validation metrics look inflated while real-world production error collapses:
 
-## 2. Data Leakage Vectors in Production
+$$\mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{deploy}}}\big[\ell(f(x), y)\big] \;\gg\; \mathbb{E}_{(x, y) \sim \mathcal{D}_{\text{val}}^{\text{leaky}}}\big[\ell(f(x), y)\big]$$
 
-Data leakage occurs whenever training features inadvertently contain information about the target variable that will not be available at inference time, leading to catastrophic test-time performance collapse.
+### Three Common Leakage Vectors
 
-## 3. Temporal and Group Partitioning
+1. **Preprocessing & Feature Selection Leakage**: Computing global `mean`, `std`, PCA eigenvectors, SMOTE oversampling, or `SelectKBest` correlation scores *before* splitting train vs. validation sets injects validation distribution statistics into every fold.
+2. **Target Leakage (Post-Outcome Proxies)**: Including variables recorded *after* the prediction timestamp—such as `"hospital_discharge_code"` when predicting `"admission_mortality"`, or `"loan_collection_status"` when scoring credit applications.
+3. **Entity & Duplicate Leakage**: Near-duplicate images, paraphrased test questions contaminated inside LLM pre-training corpora, or splitting multiple MRI slices from the same patient across train and test sets (the model memorizes patient anatomy rather than pathology!).
 
-Random train-test splits violate independence assumptions when data exhibits temporal autocorrelation or group clustering. Strictly partitioned chronological splits are mandatory for financial and sequential datasets.
+---
 
+## 2. Temporal Split Integrity & Distribution Drift
 
-## 4. Interactive K-Fold Cross-Validation Simulator
+Random shuffling assumes exchangeability: $(x_i, y_i) \stackrel{\text{i.i.d.}}{\sim} \mathcal{P}$. Real sequential systems violate i.i.d. through autocorrelation and non-stationarity:
+
+* **Purged Chronological Splits**: Always split time-series strictly forward in time ($t_{\text{train}} < t_{\text{gap}} < t_{\text{val}}$). Include a purge gap $\Delta t$ whenever target windows overlap across adjacent timestamps.
+* **Covariate Shift vs. Concept Drift**: In covariate shift, $P(x)$ changes (e.g., new camera hardware) while $P(y \mid x)$ stays invariant; in concept drift, the conditional relationship $P(y \mid x)$ itself shifts (e.g., fraud tactics or inflation regimes), requiring continuous monitoring and recalibration.
+
+<Callout type="pitfall" title="Hyperparameter Search Can Leak Test Sets Too">
+Tuning hyperparameters or selecting model architectures repeatedly against a single public test split overfits the **validation set itself**. Reserve a truly locked **lockbox test set** touched once after model selection completes, or use nested Cross-Validation.
+</Callout>
+
+---
+
+## 3. Interactive K-Fold Cross-Validation Simulator
+
+Inspect how $K$-Fold partitioning isolates training vs. held-out validation chunks across folds and affects variance estimation.
 
 <KFoldValidationVisualizer />
 
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
-</Callout>
+---
+
+## 4. Implementation: Leak-Free Pipelines & Chronological / Group Splits
+
+<CodeTabs
+	tabs={[
+		{ label: 'Leak-Free Pipeline', language: 'python', filename: 'leak_free_cv.py', code: leakFreePipelineCode },
+		{ label: 'TimeSeries & Group Splits', language: 'python', filename: 'temporal_group_split.py', code: temporalGroupSplitCode }
+	]}
+/>

@@ -2,7 +2,7 @@
 title: "Tree Ensembles & Gradient Boosting"
 description: "CART splitting criteria, Bagging (Random Forest), and second-order gradient boosting (XGBoost, LightGBM, CatBoost)."
 order: 1
-estimatedMinutes: 45
+estimatedMinutes: 40
 difficulty: Intermediate
 tags: ["Decision Trees", "Random Forest", "XGBoost", "LightGBM", "CatBoost"]
 ---

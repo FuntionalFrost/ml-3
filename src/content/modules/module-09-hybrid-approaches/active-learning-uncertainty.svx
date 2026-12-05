@@ -1,36 +1,109 @@
 ---
 title: "Active Learning & Uncertainty Estimation"
-description: "Entropy sampling, Bayesian Neural Networks, Monte Carlo Dropout, and clustering for optimal annotation budgets."
-order: 1
+description: "Aleatoric vs. epistemic uncertainty, MC Dropout & Deep Ensembles, BALD mutual information acquisition, and BADGE/CoreSet batch diversity."
+order: 4
 estimatedMinutes: 30
-difficulty: Intermediate
-tags: ["Machine Learning", "Theory", "Mathematical Foundations"]
+difficulty: Advanced
+tags: ["Active Learning", "Uncertainty", "BALD", "MC Dropout", "Deep Ensembles", "CoreSet"]
 ---
 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
+	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+
+	const baldCode = `import torch
+import torch.nn.functional as F
+
+@torch.no_grad()
+def mc_dropout_bald_scores(model, x_pool: torch.Tensor, n_passes: int = 20) -> torch.Tensor:
+    """
+    Compute BALD (Bayesian Active Learning by Disagreement) epistemic acquisition scores:
+      I[y; w | x] = H[mean_t p_t(y|x)] - mean_t H[p_t(y|x)]
+    """
+    model.train()  # Keep dropout layers stochastic at inference time
+    probs_mc = []
+    for _ in range(n_passes):
+        probs_mc.append(F.softmax(model(x_pool), dim=-1))
+
+    probs_stack = torch.stack(probs_mc, dim=0)       # (T, N, C)
+    mean_probs = probs_stack.mean(dim=0)             # (N, C)
+
+    total_entropy = -(mean_probs * (mean_probs + 1e-12).log()).sum(dim=-1)
+    expected_entropy = -(probs_stack * (probs_stack + 1e-12).log()).sum(dim=-1).mean(dim=0)
+    epistemic_mi = total_entropy - expected_entropy
+    return epistemic_mi`;
+
+	const diversityAcquisitionCode = `import numpy as np
+
+def greedy_coreset_select(embeddings: np.ndarray, labeled_mask: np.ndarray, budget: int) -> list[int]:
+    """
+    Sener & Savarese (2018) k-Center Greedy CoreSet selection:
+    Picks diverse unlabeled points maximizing minimum distance to already covered samples.
+    """
+    labeled_idx = np.where(labeled_mask)[0]
+    min_dists = np.min(
+        np.linalg.norm(embeddings[:, None, :] - embeddings[labeled_idx][None, :, :], axis=2),
+        axis=1
+    )
+    selected = []
+    for _ in range(budget):
+        min_dists[labeled_idx] = -1.0
+        next_idx = int(np.argmax(min_dists))
+        selected.append(next_idx)
+        labeled_idx = np.append(labeled_idx, next_idx)
+        new_dists = np.linalg.norm(embeddings - embeddings[next_idx], axis=1)
+        min_dists = np.minimum(min_dists, new_dists)
+    return selected`;
 </script>
 
-
 <Callout type="intuition" title="Core Learning Objective">
-Explore the mathematical formulation and engineering implementation of active learning & uncertainty estimation.
+When labeling requires domain experts (radiologists, chemists, RL human raters), random sampling wastes annotation budget on redundant examples. **Active Learning** decomposes predictive entropy into **data noise** vs. **model ignorance**—querying the exact samples that shrink posterior uncertainty fastest.
 </Callout>
 
 ---
 
-## 1. Mathematical Formulation
+## 1. Aleatoric vs. Epistemic Uncertainty
 
-$$\mathbb{H}(y \mid x) = -\sum_{c} P(y=c \mid x) \log P(y=c \mid x)$$
+Total predictive entropy $\mathbb{H}[y \mid \mathbf{x}, \mathcal{D}] = -\sum_c P(y=c \mid \mathbf{x}, \mathcal{D})\log P(y=c \mid \mathbf{x}, \mathcal{D})$ conflates two fundamentally distinct sources of uncertainty:
 
-## 2. Epistemic vs. Aleatoric Uncertainty
+* **Aleatoric Uncertainty (Data Noise)**: Irreducible ambiguity inherent to the observation (blurry scans, overlapping classes). Collecting $10\times$ more labels near that point will *never* resolve it.
+* **Epistemic Uncertainty (Model Ignorance)**: Uncertainty over model weights $\theta \sim p(\theta \mid \mathcal{D})$ caused by sparse training coverage. Labeling a point here **shrinks the version space**.
 
-Aleatoric uncertainty stems from irreducible observational noise, whereas epistemic uncertainty reflects model ignorance due to sparse data coverage. Active learning queries samples with high epistemic variance.
+<Callout type="proof" title="BALD: Isolating Epistemic Uncertainty via Mutual Information">
+Given $T$ stochastic posterior draws $\theta^{(t)} \sim p(\theta \mid \mathcal{D})$ (via **Deep Ensembles** or **Monte Carlo Dropout**), **BALD** (Houlsby et al., 2011) scores query $\mathbf{x}$ by mutual information between prediction $y$ and weights $\theta$:
 
-## 3. Query-by-Committee & Diversity Hybridization
+$$\mathbb{I}[y;\, \theta \mid \mathbf{x}, \mathcal{D}] = \underbrace{\mathbb{H}\!\left[\frac{1}{T}\sum_{t=1}^T p(y \mid \mathbf{x}, \theta^{(t)})\right]}_{\text{Total Predictive Entropy}} - \underbrace{\frac{1}{T}\sum_{t=1}^T \mathbb{H}\!\big[p(y \mid \mathbf{x}, \theta^{(t)})\big]}_{\text{Expected Aleatoric Entropy}}$$
 
-Pure uncertainty sampling risks clustering queries around outlier noise. Hybrid acquisition functions combine entropy scoring with k-Means representative clustering across feature representations.
-
-
-<Callout type="walkthrough" title="Key Takeaway">
-Understanding the structural guarantees and asymptotic convergence rates allows practitioners to choose appropriate hypothesis classes for real-world deployments.
+If a blurry image confuses *every* ensemble member equally, both terms are high and cancel ($\mathbb{I} \approx 0$). Only inputs where models **confidently disagree** receive high BALD scores!
 </Callout>
+
+---
+
+## 2. Deep Ensembles vs. Monte Carlo Dropout
+
+1. **Monte Carlo Dropout**: Keeps dropout active at test time (`model.train()`) and runs $T \approx 20$ stochastic forward passes. Virtually zero training cost, though it tends to underestimate epistemic spread away from training clusters.
+2. **Deep Ensembles**: Trains $M = 5\text{–}10$ independent networks from distinct random seeds and data shuffles. Consistently delivers state-of-the-art calibration and epistemic OOD detection at $M\times$ compute cost.
+
+---
+
+## 3. Batch Active Learning: Avoiding Redundant Outliers
+
+<Callout type="pitfall" title="Naive Top-K Entropy Fails in Batched Active Learning">
+Annotation happens in batches of $B = 100\text{–}1000$, not one label at a time. Selecting the raw top-$B$ highest-uncertainty samples almost always picks **clusters of near-duplicate edge cases or corrupted outliers**!
+</Callout>
+
+Modern **Batch Active Learning** balances uncertainty with representation **diversity**:
+
+* **CoreSet ($k$-Center Greedy)**: Selects $B$ points minimizing the maximum radius covering the entire feature manifold $\phi(\mathbf{x})$.
+* **BADGE**: Computes hypothetical gradient embeddings $\mathbf{g}_x = \frac{\partial \ell}{\partial \mathbf{W}_{\text{last}}}$ using pseudo-labels and runs **$k$-Means++ seeding** on $\mathbf{g}_x$—automatically capturing both high gradient magnitude (uncertainty) and geometric spread (diversity) in one unified step.
+
+---
+
+## 4. Implementation: MC Dropout BALD & CoreSet Diversity
+
+<CodeTabs
+	tabs={[
+		{ label: 'MC Dropout BALD (PyTorch)', language: 'python', filename: 'bald_mc_dropout.py', code: baldCode },
+		{ label: 'CoreSet k-Center Greedy (NumPy)', language: 'python', filename: 'coreset_greedy.py', code: diversityAcquisitionCode }
+	]}
+/>

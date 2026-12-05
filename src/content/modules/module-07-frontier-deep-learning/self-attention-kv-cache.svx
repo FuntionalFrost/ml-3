@@ -1,10 +1,10 @@
 ---
-title: Scaled Dot-Product Attention & KV-Cache Dynamics
-description: Graduate-level derivation of self-attention variance normalization, Rotary Positional Embeddings (RoPE), and the memory kinematics of autoregressive inference KV-caching.
-order: 1
+title: "Self-Attention & KV-Cache Dynamics"
+description: "Original Vaswani Transformer architecture, Cross-Attention, BERT vs. GPT causal masking, scaled dot-product variance normalization, RoPE rotations, and KV-cache kinematics."
+order: 2
 estimatedMinutes: 50
 difficulty: Frontier
-tags: ["Transformers", "Attention", "KV-Cache", "RoPE", "Inference"]
+tags: ["Transformers", "Original Transformer", "BERT", "GPT", "Causal Mask", "Cross-Attention", "KV-Cache", "RoPE"]
 ---
 
 <script>
@@ -105,6 +105,38 @@ class CausalSelfAttentionWithKVCache(nn.Module):
 
         return self.out_proj(out), updated_cache`;
 
+	const transformerBlockCode = `import torch
+import torch.nn as nn
+
+class PreLNDecoderLayer(nn.Module):
+    """
+    Modern Pre-LN Transformer block (residual norm -> MHA -> optional cross-attn -> FFN).
+    Original Vaswani (2017) applied Post-LN: LayerNorm(x + Sublayer(x)).
+    """
+    def __init__(self, d_model: int, n_heads: int, d_ff: int):
+        super().__init__()
+        self.ln1 = nn.LayerNorm(d_model)
+        self.self_attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+        self.ln_cross = nn.LayerNorm(d_model)
+        self.cross_attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+        self.ln2 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(
+            nn.Linear(d_model, d_ff),
+            nn.GELU(),
+            nn.Linear(d_ff, d_model),
+        )
+
+    def forward(self, x: torch.Tensor, enc_out: torch.Tensor | None = None) -> torch.Tensor:
+        L = x.size(1)
+        causal_mask = torch.triu(torch.full((L, L), float("-inf"), device=x.device), diagonal=1)
+        h = self.ln1(x)
+        x = x + self.self_attn(h, h, h, attn_mask=causal_mask, need_weights=False)[0]
+        if enc_out is not None:
+            # Decoder queries attend to Encoder keys & values (Vaswani 2017 Cross-Attention)
+            hc = self.ln_cross(x)
+            x = x + self.cross_attn(hc, enc_out, enc_out, need_weights=False)[0]
+        return x + self.ffn(self.ln2(x))`;
+
 	const jaxAttention = `import jax
 import jax.numpy as jnp
 
@@ -112,21 +144,39 @@ def scaled_dot_product_attention(q: jnp.ndarray, k: jnp.ndarray, v: jnp.ndarray,
     """Pure functional attention calculation in JAX."""
     d_k = q.shape[-1]
     scale = 1.0 / jnp.sqrt(d_k)
-    
+
     # Compute attention logits
     logits = jnp.einsum('...qd,...kd->...qk', q, k) * scale
-    
+
     if mask is not None:
         logits = jnp.where(mask, logits, -1e9)
-        
+
     weights = jax.nn.softmax(logits, axis=-1)
     return jnp.einsum('...qk,...kd->...qd', weights, v)`;
 </script>
 
+<Callout type="intuition" title="Core Learning Objective">
+Trace the Transformer from **Vaswani et al. (2017)** to modern frontier inference: how **Multi-Head Self-Attention**, **Encoder–Decoder Cross-Attention**, and **BERT vs. GPT masking** work mathematically, why **RoPE** superseded sinusoidal encodings, and how **KV-Caching** cuts decoding from $O(T^2)$ to $O(T)$.
+</Callout>
 
 ---
 
-## 1. Scaled Dot-Product Attention
+## 1. Original Transformer Architecture (Vaswani et al., 2017)
+
+Unlike sequential RNNs/LSTMs that bottleneck gradients across $O(T)$ recurrent steps, the original **Transformer** processes all sequence positions in parallel using three stacked building blocks:
+
+1. **Multi-Head Attention (MHA)**: Instead of computing one $d_{\text{model}}$-wide attention map, project $Q, K, V$ across $h$ parallel subspaces ($d_k = d_{\text{model}} / h$) so distinct heads specialize in syntax, coreference, or local adjacency:
+   $$\operatorname{MHA}(Q, K, V) = \operatorname{Concat}(\text{head}_1, \dots, \text{head}_h)\,W^O, \qquad \text{head}_i = \operatorname{Attention}(Q W_i^Q,\, K W_i^K,\, V W_i^V)$$
+2. **Position-Wise FFN**: Each token independently passes through a two-layer MLP expanding width $4\times$ ($\operatorname{FFN}(x) = W_2\,\sigma(W_1 x + b_1) + b_2$, modernized in LLaMA/Mistral as gated **SwiGLU**), acting as key–value factual memory.
+3. **Post-LN vs. Pre-LN Residuals**: Vaswani (2017) used **Post-LN** ($\operatorname{LayerNorm}(x + \operatorname{Sublayer}(x))$), which places normalization on the main residual trunk and demands careful learning-rate warmup. Modern LLMs use **Pre-LN / RMSNorm** ($x + \operatorname{Sublayer}(\operatorname{RMSNorm}(x))$), preserving an unobstructed ResNet-style gradient highway.
+
+Because pure self-attention is permutation-equivariant, the 2017 paper added fixed **Sinusoidal Positional Encodings** across geometric wavelengths:
+
+$$PE_{(m,\, 2i)} = \sin\!\left(\frac{m}{10000^{2i / d_{\text{model}}}}\right), \qquad PE_{(m,\, 2i+1)} = \cos\!\left(\frac{m}{10000^{2i / d_{\text{model}}}}\right)$$
+
+---
+
+## 2. Scaled Dot-Product Attention & Causal Masking
 
 Given query matrix $Q \in \mathbb{R}^{L_q \times d_k}$, key matrix $K \in \mathbb{R}^{L_k \times d_k}$, and value matrix $V \in \mathbb{R}^{L_k \times d_v}$, the canonical attention mapping is:
 
@@ -160,7 +210,17 @@ Dividing by $\sqrt{d_k}$ enforces unit variance $\text{Var}\left(\frac{Z}{\sqrt{
 
 ---
 
-## 2. Rotary Positional Embeddings (RoPE)
+## 3. Architecture Taxonomy: BERT, GPT & Encoder–Decoder Cross-Attention
+
+Adding an additive pre-softmax attention mask $\mathbf{M} \in \{0, -\infty\}^{L_q \times L_k}$ inside $\operatorname{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}} + \mathbf{M}\right)V$ defines the three foundational Transformer families:
+
+* **Encoder-Only (BERT)**: Uses an **unmasked bidirectional** mask ($M_{qk} = 0$ everywhere), allowing token $q$ to attend both left and right across the sequence. Trained with **Masked Language Modeling (MLM)** (corrupting ~15% of tokens via `[MASK]` and reconstructing them) for semantic embeddings, NER, and classification.
+* **Decoder-Only (GPT / LLaMA)**: Enforces an upper-triangular **Causal Mask** ($M_{qk} = -\infty$ whenever $k > q$), zeroing out future attention weights post-softmax so every token predicts strictly from past prefix context $x_{\le t}$.
+* **Encoder–Decoder (Original Transformer / T5 / Whisper)**: Combines a bidirectional Encoder over source sequence $x$ with a causal Decoder over target sequence $y$, connected via **Cross-Attention** where queries $Q = H_{\text{dec}} W^Q$ attend over encoder keys and values $K, V = H_{\text{enc}} W^K, H_{\text{enc}} W^V$.
+
+---
+
+## 4. Rotary Positional Embeddings (RoPE)
 
 Absolute positional encodings add position vectors to embeddings ($\mathbf{x}_m + \mathbf{p}_m$). However, relative self-attention should depend purely on the distance $m - n$ between token positions.
 
@@ -180,7 +240,7 @@ This injects relative distance directly into the attention dot product without a
 
 ---
 
-## 3. Autoregressive Inference & KV-Cache Dynamics
+## 5. Autoregressive Inference & KV-Cache Dynamics
 
 During text generation, tokens are emitted sequentially ($t_1, t_2, \dots, t_T$). Because past key and value vectors never change due to causal masking, recomputing them at every step incurs an $\mathcal{O}(T^2)$ computational penalty.
 
@@ -192,18 +252,19 @@ $$\text{Memory}_{\text{KV}} = 2 \times n_{\text{layers}} \times n_{\text{heads}}
 
 ---
 
-## 4. Modern Code Implementations
+## 6. Modern Code Implementations
 
 <CodeTabs
 	tabs={[
 		{ label: 'PyTorch (Causal KV-Cache)', language: 'python', code: pytorchAttention, filename: 'attention_kv.py' },
+		{ label: 'Transformer Block + Cross-Attn', language: 'python', code: transformerBlockCode, filename: 'transformer_block.py' },
 		{ label: 'JAX (Scaled Dot-Product)', language: 'python', code: jaxAttention, filename: 'jax_attention.py' }
 	]}
 />
 
 ---
 
-## 5. From Quadratic Attention to KV-Cache: Code Diff
+## 7. From Quadratic Attention to KV-Cache: Code Diff
 
 Inspect the code evolution transitioning from naive quadratic sequence attention to autoregressive KV-cached decoding:
 
