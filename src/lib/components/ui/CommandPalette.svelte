@@ -87,7 +87,7 @@
 
 {#if isOpen}
 	<div
-		class="fixed inset-0 z-50 flex items-start justify-center p-4 pt-16 sm:pt-24"
+		class="fixed inset-0 z-50 flex items-start justify-center p-4 pt-4 sm:pt-24"
 		role="dialog"
 		aria-modal="true"
 	>
@@ -119,7 +119,7 @@
 			</div>
 
 			<!-- Results List -->
-			<div class="max-h-[60vh] overflow-y-auto p-2">
+			<div class="max-h-[52dvh] overflow-y-auto p-2 sm:max-h-[60vh]">
 				{#if filteredLessons.length === 0}
 					<div class="px-6 py-12 text-center">
 						<BookOpen class="mx-auto h-8 w-8 text-neutral-400" />
@@ -208,7 +208,7 @@
 			<div
 				class="flex items-center justify-between border-t border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900/70 dark:text-neutral-400"
 			>
-				<div class="flex items-center space-x-3">
+				<div class="hidden items-center space-x-3 sm:flex">
 					<span class="flex items-center space-x-1">
 						<Kbd value="↑" size="xs" />
 						<Kbd value="↓" size="xs" />

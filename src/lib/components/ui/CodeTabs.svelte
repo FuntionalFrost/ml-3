@@ -27,14 +27,14 @@
 >
 	<!-- Tab Bar -->
 	<div
-		class="flex items-center justify-between border-b border-neutral-800 bg-neutral-950/80 px-3 py-2 text-xs"
+		class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-950/80 px-3 py-2 text-xs"
 	>
-		<div class="flex items-center space-x-1">
+		<div class="flex max-w-full items-center space-x-1 overflow-x-auto">
 			{#each tabs as tab, i (tab.label)}
 				<button
 					type="button"
 					onclick={() => (activeOverride = i)}
-					class="relative rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors {activeIndex ===
+					class="relative shrink-0 rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors {activeIndex ===
 					i
 						? 'bg-neutral-800 text-indigo-300 shadow-inner'
 						: 'text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200'}"
@@ -45,7 +45,7 @@
 		</div>
 
 		{#if currentTab?.filename}
-			<span class="font-mono text-[11px] text-neutral-500">{currentTab.filename}</span>
+			<span class="truncate font-mono text-[11px] text-neutral-500">{currentTab.filename}</span>
 		{/if}
 	</div>
 

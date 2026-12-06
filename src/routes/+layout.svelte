@@ -18,7 +18,24 @@
 	let resolvedOgImage = $derived(
 		(page.data?.seo as { ogImage?: string } | undefined)?.ogImage || siteConfig.seo?.defaultOgImage
 	);
+
+	$effect(() => {
+		if (typeof document !== 'undefined') {
+			document.body.style.overflow = isSidebarOpen ? 'hidden' : '';
+			return () => {
+				document.body.style.overflow = '';
+			};
+		}
+	});
 </script>
+
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && isSidebarOpen) {
+			isSidebarOpen = false;
+		}
+	}}
+/>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />

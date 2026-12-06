@@ -15,6 +15,20 @@
 	}
 }
 
+/* Mobile overflow containment for wide KaTeX equations and Markdown tables */
+.katex-display {
+	overflow-x: auto;
+	overflow-y: hidden;
+	max-width: 100%;
+	padding-block: 0.25rem;
+}
+
+.prose table {
+	display: block;
+	overflow-x: auto;
+	max-width: 100%;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
 	width: 6px;

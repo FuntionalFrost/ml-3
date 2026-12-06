@@ -3,7 +3,7 @@
 	import Pagination from '#lib/components/layout/Pagination.svelte';
 	import TableOfContents from '#lib/components/layout/TableOfContents.svelte';
 	import type { TableOfContentsItem } from '#lib/types/curriculum.js';
-	import { Sparkles, Clock, Layers } from '@lucide/svelte';
+	import { Sparkles, Clock, Layers, List, ChevronDown } from '@lucide/svelte';
 
 	let { data }: PageProps = $props();
 
@@ -92,6 +92,36 @@
 					{/each}
 				</div>
 			</div>
+
+			<!-- Mobile / Tablet Collapsible Table of Contents -->
+			{#if headings.length > 0}
+				<details
+					class="mb-6 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-xs xl:hidden dark:border-neutral-800 dark:bg-neutral-900"
+				>
+					<summary
+						class="flex cursor-pointer list-none items-center justify-between font-semibold tracking-wider text-neutral-600 uppercase dark:text-neutral-300"
+					>
+						<span class="flex items-center space-x-2">
+							<List class="h-3.5 w-3.5 text-indigo-500" />
+							<span>On this page ({headings.length})</span>
+						</span>
+						<ChevronDown class="h-4 w-4 text-neutral-400" />
+					</summary>
+					<nav class="mt-3 space-y-1.5 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+						{#each headings as h (h.id)}
+							<a
+								href="#{h.id}"
+								class="block py-1 text-neutral-600 hover:text-indigo-600 dark:text-neutral-400 dark:hover:text-indigo-400 {h.level ===
+								3
+									? 'pl-4'
+									: ''}"
+							>
+								{h.text}
+							</a>
+						{/each}
+					</nav>
+				</details>
+			{/if}
 
 			<!-- Render MDSveX Content -->
 			<article
