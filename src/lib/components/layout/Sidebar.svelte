@@ -80,6 +80,7 @@
 				<button
 					type="button"
 					onclick={() => toggleModule(mod.slug)}
+					aria-expanded={isOpen}
 					class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50"
 				>
 					<div class="flex min-w-0 items-center space-x-2">

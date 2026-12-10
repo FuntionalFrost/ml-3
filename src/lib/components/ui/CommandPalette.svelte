@@ -11,6 +11,7 @@
 	let query = $state('');
 	let selectedIndex = $state(0);
 	let inputRef: HTMLInputElement | null = $state(null);
+	let listRef: HTMLDivElement | null = $state(null);
 
 	const allLessons = getAllLessons();
 
@@ -42,6 +43,12 @@
 		if (selectedIndex >= filteredLessons.length) {
 			selectedIndex = 0;
 		}
+	});
+
+	$effect(() => {
+		if (!isOpen || !listRef) return;
+		const activeBtn = listRef.querySelectorAll<HTMLButtonElement>('button')[selectedIndex];
+		activeBtn?.scrollIntoView({ block: 'nearest' });
 	});
 
 	function handleKeyDown(e: KeyboardEvent) {
@@ -132,7 +139,7 @@
 						</p>
 					</div>
 				{:else}
-					<div class="space-y-1">
+					<div bind:this={listRef} class="space-y-1">
 						{#each filteredLessons as lesson, i (lesson.moduleSlug + '/' + lesson.slug)}
 							{@const mod = getModule(lesson.moduleSlug)}
 							<button

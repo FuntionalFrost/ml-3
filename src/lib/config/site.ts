@@ -25,7 +25,7 @@ export const siteConfig = defineSiteConfig({
 	},
 	seo: {
 		titleTemplate: '%s · ML Frontier',
-		defaultOgImage: '/og-image.svg',
+		defaultOgImage: '/og-image.png',
 		twitterCard: 'summary_large_image',
 		keywords: [
 			'Machine Learning',

@@ -38,7 +38,8 @@
 <button
 	type="button"
 	onclick={toggleTheme}
-	aria-label="Toggle theme"
+	aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+	title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
 	class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-600 transition-colors hover:border-neutral-300 hover:text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:text-white"
 >
 	{#if isDark}

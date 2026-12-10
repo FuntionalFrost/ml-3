@@ -10,6 +10,7 @@ tags: ["K-Means", "K-Means++", "Clustering", "DBSCAN", "HDBSCAN", "Hierarchical 
 <script>
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import CodeTabs from '#lib/components/ui/CodeTabs.svelte';
+	import KMeansClusteringVisualizer from '#lib/components/widgets/KMeansClusteringVisualizer.svelte';
 
 	const kmeansNumpyCode = `import numpy as np
 
@@ -139,7 +140,13 @@ Euclidean distance is scale-variant: a feature measured in meters ($[0, 10^4]$) 
 
 ---
 
-## 4. Implementation: K-Means++ & Scikit-Learn
+## 4. Interactive K-Means++ &amp; Voronoi Simulator
+
+<KMeansClusteringVisualizer />
+
+---
+
+## 5. Implementation: K-Means++ & Scikit-Learn
 
 <CodeTabs
 	tabs={[

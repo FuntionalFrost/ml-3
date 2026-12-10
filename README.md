@@ -8,7 +8,7 @@ Repository: <https://github.com/FuntionalFrost/ml-3>
 ## Highlights
 
 - **9 Curriculum Modules & 37 Lessons**: Structured progression from mathematical foundations, statistical learning (including Probabilistic Programming), and classical supervised/unsupervised methods to deep learning, NLP, Vision/Multimodal, Tool Calling, MoE/Mamba, Diffusion/Flow Matching, RL/GRPO, and formal/scientific ML (Lean 4, PINNs, Dimensional Analysis, Symbolic Regression).
-- **19 Interactive Simulators & `/labs` Gallery**: Embedded visualizations and a dedicated `/labs` route for exploring concepts hands-on (bias–variance & Ridge regularization, SVMs, gradient descent/optimizers, attention, backprop/autodiff, diffusion, RL, and more).
+- **20 Interactive Simulators & `/labs` Gallery**: Embedded visualizations and a dedicated `/labs` route for exploring concepts hands-on (bias–variance & Ridge regularization, SVMs, K-Means++, gradient descent/optimizers, attention, backprop/autodiff, RL, and more).
 - **LaTeX Math & Code Experiences**: Build-time KaTeX math preprocessing via a custom `enforce: 'pre'` Vite plugin, paired with `yaxa-svelte` `<CodeBlock>`, `<CodeTabs>`, and `<CodeDiff>` components.
 - **Static Deployment Ready**: Prerendered to static HTML/CSS/JS via `@sveltejs/adapter-static`.
 
@@ -58,7 +58,7 @@ ml-3/
 │   │   ├── components/
 │   │   │   ├── layout/         # Header, Sidebar, TOC, navigation chrome
 │   │   │   ├── mdsvex/         # Callout, CodeTabs, CodeDiff, lesson primitives
-│   │   │   └── widgets/        # 19 interactive Svelte 5 simulator widgets
+│   │   │   └── widgets/        # 20 interactive Svelte 5 simulator widgets
 │   │   └── data/
 │   │       └── curriculum.ts   # Module/lesson metadata and dynamic curriculum/simulator stats
 │   └── routes/

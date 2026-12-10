@@ -81,6 +81,7 @@
 	{#if collapsible}
 		<button
 			type="button"
+			aria-expanded={isOpen}
 			class="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/5"
 			onclick={() => (isOpen = !isOpen)}
 		>

@@ -55,9 +55,9 @@
 		<p
 			class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-neutral-600 sm:text-lg dark:text-neutral-300"
 		>
-			A responsive, mathematically rigorous platform covering 9 modules—from statistical learning
-			foundations and bias-variance decomposition to FlashAttention, RoPE kinematics, and offline
-			DPO alignment.
+			A responsive, mathematically rigorous platform covering {stats.totalModules} modules—from statistical
+			foundations and probabilistic programming to NLP, Vision–Language models, FlashAttention/RoPE, post-training
+			alignment, and scientific ML.
 		</p>
 
 		<!-- Call to Action Buttons -->
@@ -87,7 +87,9 @@
 			class="mt-12 grid grid-cols-2 gap-4 border-y border-neutral-200 py-6 sm:grid-cols-4 dark:border-neutral-800"
 		>
 			<div>
-				<div class="font-mono text-3xl font-extrabold text-neutral-900 dark:text-white">9</div>
+				<div class="font-mono text-3xl font-extrabold text-neutral-900 dark:text-white">
+					{stats.totalModules}
+				</div>
 				<div class="text-xs font-medium text-neutral-500">Core Modules</div>
 			</div>
 			<div>
@@ -255,8 +257,8 @@
 		<div class="mb-6">
 			<h2 class="text-2xl font-bold text-neutral-900 dark:text-white">Curriculum Roadmap</h2>
 			<p class="mt-1 text-sm text-neutral-500">
-				Browse all 9 structured modules covering mathematical foundations to frontier generative
-				architectures.
+				Browse all {stats.totalModules} structured modules covering mathematical foundations to frontier
+				generative architectures.
 			</p>
 		</div>
 

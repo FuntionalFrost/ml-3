@@ -45,6 +45,7 @@
 			type="button"
 			onclick={onToggleSidebar}
 			aria-label="Toggle navigation menu"
+			aria-expanded={isSidebarOpen}
 			class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 text-neutral-600 transition-colors hover:bg-neutral-100 lg:hidden dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
 		>
 			{#if isSidebarOpen}

@@ -21,6 +21,7 @@
 	import AutoencoderBottleneckVisualizer from '#lib/components/widgets/AutoencoderBottleneckVisualizer.svelte';
 	import NeuroSymbolicVisualizer from '#lib/components/widgets/NeuroSymbolicVisualizer.svelte';
 	import SpikingNeuronLifVisualizer from '#lib/components/widgets/SpikingNeuronLifVisualizer.svelte';
+	import KMeansClusteringVisualizer from '#lib/components/widgets/KMeansClusteringVisualizer.svelte';
 
 	interface LabItem {
 		id: string;
@@ -163,6 +164,13 @@
 			moduleLabel: 'Module 9',
 			lessonHref: '/modules/module-09-hybrid-approaches/formal-reasoning-lean-math-physics',
 			component: NeuroSymbolicVisualizer
+		},
+		{
+			id: 'kmeans-clustering',
+			title: 'K-Means++ & Voronoi Geometry',
+			moduleLabel: 'Module 5',
+			lessonHref: '/modules/module-05-unsupervised-learning/clustering-algorithms',
+			component: KMeansClusteringVisualizer
 		}
 	];
 
