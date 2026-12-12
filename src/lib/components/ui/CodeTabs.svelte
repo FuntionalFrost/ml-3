@@ -29,10 +29,12 @@
 	<div
 		class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-950/80 px-3 py-2 text-xs"
 	>
-		<div class="flex max-w-full items-center space-x-1 overflow-x-auto">
+		<div role="tablist" class="flex flex-wrap items-center gap-1">
 			{#each tabs as tab, i (tab.label)}
 				<button
 					type="button"
+					role="tab"
+					aria-selected={activeIndex === i}
 					onclick={() => (activeOverride = i)}
 					class="relative shrink-0 rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors {activeIndex ===
 					i

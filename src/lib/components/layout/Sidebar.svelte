@@ -2,7 +2,7 @@
 	import { CURRICULUM_MODULES, getCurriculumStats } from '../../data/curriculum.js';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ChevronRight, Sparkles, BookOpen, Layers, FlaskConical } from '@lucide/svelte';
+	import { ChevronRight, Sparkles, BookOpen, Layers, FlaskConical, X } from '@lucide/svelte';
 
 	const stats = getCurriculumStats();
 
@@ -39,11 +39,23 @@
 				<Layers class="h-3.5 w-3.5" />
 				<span>Curriculum Syllabus</span>
 			</div>
-			<span
-				class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400"
-			>
-				{CURRICULUM_MODULES.length} Modules
-			</span>
+			<div class="flex items-center space-x-2">
+				<span
+					class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400"
+				>
+					{CURRICULUM_MODULES.length} Modules
+				</span>
+				{#if onLinkClick}
+					<button
+						type="button"
+						onclick={onLinkClick}
+						aria-label="Close navigation menu"
+						class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 transition-colors hover:bg-neutral-100 lg:hidden dark:border-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800"
+					>
+						<X class="h-3.5 w-3.5" />
+					</button>
+				{/if}
+			</div>
 		</div>
 	</div>
 

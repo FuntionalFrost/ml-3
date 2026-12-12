@@ -62,7 +62,7 @@
 			>
 				<BookOpen class="h-5 w-5" />
 			</div>
-			<div class="hidden flex-col sm:flex">
+			<div class="hidden flex-col whitespace-nowrap sm:flex">
 				<span class="text-sm font-bold tracking-tight text-neutral-900 dark:text-white">
 					ML Frontier
 				</span>
@@ -78,8 +78,9 @@
 				<Breadcrumb
 					items={breadcrumbItems}
 					ui={{
-						list: 'text-xs text-neutral-500 space-x-1.5 md:space-x-1.5',
-						current: 'max-w-[220px] truncate font-medium text-neutral-900 dark:text-neutral-100',
+						list: 'flex-nowrap whitespace-nowrap text-xs text-neutral-500 space-x-1.5 md:space-x-1.5',
+						current:
+							'block max-w-[180px] lg:max-w-[260px] truncate font-medium text-neutral-900 dark:text-neutral-100',
 						link: 'font-medium text-neutral-600 hover:text-indigo-600 dark:text-neutral-400 dark:hover:text-indigo-400'
 					}}
 				/>
@@ -91,20 +92,22 @@
 	<div class="flex items-center space-x-2 sm:space-x-3">
 		<a
 			href={resolve('/labs')}
-			class="hidden items-center space-x-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors sm:inline-flex {path ===
+			aria-label="Interactive ML Labs"
+			title="Interactive ML Labs"
+			class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:space-x-1.5 sm:px-3 sm:py-1.5 {path ===
 			'/labs'
 				? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-500/60 dark:bg-indigo-950/50 dark:text-indigo-300'
 				: 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-300 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:bg-neutral-800'}"
 		>
 			<FlaskConical class="h-3.5 w-3.5 text-indigo-500" />
-			<span>Labs</span>
+			<span class="hidden sm:inline">Labs</span>
 		</a>
 
 		<!-- Search Button -->
 		<button
 			type="button"
 			onclick={onOpenSearch}
-			class="flex items-center space-x-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs text-neutral-500 transition-colors hover:border-neutral-300 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800"
+			class="flex shrink-0 items-center space-x-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs whitespace-nowrap text-neutral-500 transition-colors hover:border-neutral-300 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800"
 		>
 			<Search class="h-3.5 w-3.5" />
 			<span class="hidden sm:inline">Search curriculum...</span>

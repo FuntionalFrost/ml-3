@@ -211,8 +211,27 @@
 		</a>
 	</div>
 
-	<!-- Simulator Selector Grid -->
-	<div class="mb-4 flex flex-wrap gap-2">
+	<!-- Mobile Simulator Dropdown -->
+	<div class="mb-4 sm:hidden">
+		<label
+			for="mobile-lab-select"
+			class="mb-1.5 block text-[11px] font-bold tracking-wider text-neutral-500 uppercase"
+		>
+			Select Simulator
+		</label>
+		<select
+			id="mobile-lab-select"
+			bind:value={activeId}
+			class="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs font-semibold text-neutral-900 outline-none focus:border-indigo-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
+		>
+			{#each labs as lab (lab.id)}
+				<option value={lab.id}>{lab.title} ({lab.moduleLabel})</option>
+			{/each}
+		</select>
+	</div>
+
+	<!-- Simulator Selector Grid (Tablet/Desktop) -->
+	<div class="mb-4 hidden flex-wrap gap-2 sm:flex">
 		{#each labs as lab (lab.id)}
 			<button
 				type="button"

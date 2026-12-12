@@ -163,7 +163,7 @@
 			</div>
 
 			<div
-				class="grid grid-cols-40 gap-[2px] rounded-lg border border-neutral-200 bg-white p-2 dark:border-neutral-800 dark:bg-neutral-900"
+				class="grid grid-cols-20 gap-0.5 rounded-lg border border-neutral-200 bg-white p-2 sm:grid-cols-40 dark:border-neutral-800 dark:bg-neutral-900"
 			>
 				{#each population.arr as status, i (i)}
 					<div

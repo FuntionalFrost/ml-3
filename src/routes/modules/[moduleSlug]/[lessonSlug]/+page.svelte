@@ -17,7 +17,7 @@
 		setTimeout(() => {
 			const article = document.querySelector('article');
 			if (!article) return;
-			const headingElements = article.querySelectorAll('h2, h3');
+			const headingElements = article.querySelectorAll(':scope > h2, :scope > h3');
 			const items: TableOfContentsItem[] = [];
 
 			headingElements.forEach((el, index) => {

@@ -18,7 +18,9 @@
 	</h1>
 
 	<p class="mt-3 max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
-		{page.error?.message || 'The requested module or resource does not exist in the curriculum.'}
+		{page.status === 404
+			? 'The requested module, lesson, or route does not exist in the curriculum.'
+			: page.error?.message || 'An unexpected error occurred while rendering this page.'}
 	</p>
 
 	<div class="mt-8 flex flex-wrap items-center justify-center gap-3">
